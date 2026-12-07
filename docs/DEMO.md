@@ -32,7 +32,7 @@
 
 ## 6. La fundación paga a un proveedor en pesos (50 s)
 
-- En "Pagar a un proveedor en pesos": campaña "Mercados para 30 familias", proveedor "Agromercado La Vega", NIT, llave Bre-B, factura "FE-2201" y $50.000.
+- En "Pagar a un proveedor en pesos": campaña "Mercados para 30 familias", proveedor "Agromercado La Vega", NIT, llave Bre-B, una factura que no hayas usado en el ensayo (por ejemplo "FE-2201") y $50.000.
 - Señala el resumen: "Para que el proveedor reciba $50.000 por Bre-B salen US$15,12 de la tesorería. Es la cotización en vivo de VANK al revés: dólares a pesos, con su comisión incluida."
 - Pulsa **Proponer y aprobar el pago**. Mientras avanzan los pasos: "Esto es el contrato de Truway: un admin propone el presupuesto y el pago con el hash de la factura, y el otro lo aprueba. Nadie puede gastar solo, y una factura no se puede usar dos veces."
 - Señala "Pagos de la fundación": "Leído de la red, evento `payment_executed`. Y la pasarela no es miembro de la tesorería: lo dice el propio contrato."
@@ -46,8 +46,9 @@
 
 - Si una donación falla por liquidez del DEX, reintenta con otro monto.
 - Antes de presentar, abre "✓ Listo para la demo" en el panel: dice qué falta (XLM, inventario de USDC, VANK, llaves de los admins). Si dice "N avisos", la donación funciona igual; si dice "puntos por revisar", corrige eso antes de empezar.
-- Para pagar a un proveedor en la copia pública, Render necesita `FOUNDATION_ADMIN_SECRETS` y `PAYOUT_PIN` en sus variables de entorno. Sin ellas, haz ese paso en local.
+- Para pagar a un proveedor en la copia pública, Render necesita `FOUNDATION_ADMIN_SECRETS` y `PAYOUT_PIN` en sus variables de entorno. Las llaves tienen que ser las de los admins de la tesorería publicada en `deployments/testnet.json` (`GBYT…D4MD` y `GAV5…XOM2`), que están en el `data/state.json` de quien hizo ese despliegue. Las de otra tesorería local se ignoran. Sin ellas, haz ese paso en local.
 - Si se acaba el XLM de la pasarela: `npm run topup` en local. En Render basta con reiniciar el servicio: arranca con una cuenta nueva de Friendbot.
 - Si la demo pública no responde, usa la local con `npm start`. Las dos registran en la misma tesorería.
 - Como respaldo, la donación `LL-2VU2-QJPR-LUXX` del README tiene sus enlaces a Stellar Expert.
+- Si dice que la factura ya respalda otro pago, cambia el número. Es la regla del contrato y se puede mostrar: repetir la misma factura no deja gastar dos veces.
 - Si un pago dice que la campaña no tiene fondos, haz antes una donación a esa campaña: un pago solo sale de las donaciones que ella recibió.

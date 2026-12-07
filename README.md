@@ -91,7 +91,7 @@ El comprobante del donante lee los eventos `payment_executed` cuyo `source` es s
 | TRM oficial del día, leída en vivo de datos.gov.co | |
 | Costo de cada pago a proveedor: comisión de VANK más el `fee_charged` de sus cuatro transacciones | |
 
-En producción, el cobro en pesos y la conversión a USDC los haría VANK (SEP-24 o SEP-6, con su cotización firme SEP-38), y la fundación retiraría a pesos con VANK a su llave Bre-B.
+En producción, el cobro en pesos y la conversión a USDC los haría VANK (SEP-24 o SEP-6, con su cotización firme SEP-38), y VANK le pagaría en pesos al proveedor de la fundación por Bre-B con el USDC que sale de la tesorería.
 
 ## Costos y proveedor de pagos locales
 
@@ -99,7 +99,7 @@ Lo caro de recibir donaciones digitales es pasar de pesos a la red, no la red. P
 
 **La red Stellar.** Cada donación son dos transacciones: la compra de USDC y `fund()`. Juntas cuestan unos 0,08 a 0,10 XLM. Al precio de hoy son unos **$34 a $42 por donación**, sin importar el monto, y la pasarela los paga. El comprobante muestra lo que cobró la red en cada caso (`fee_charged`), convertido a pesos con el precio de XLM de CoinGecko.
 
-**El cobro en pesos.** Proponemos a [VANK](https://vank.co/en/anchor-stellar): recibe pesos por PSE desde cualquier banco y entrega USDC en Stellar, y en sentido contrario paga a una llave Bre-B. Sirve a la vez para el cobro local y para el retiro de la fundación.
+**El cobro en pesos.** Proponemos a [VANK](https://vank.co/en/anchor-stellar): recibe pesos por PSE desde cualquier banco y entrega USDC en Stellar, y en sentido contrario paga a una llave Bre-B. Sirve a la vez para el cobro local y para los pagos de la fundación a sus proveedores.
 
 - Su cotización en vivo estuvo 0,29 % por encima de la TRM el 6 de diciembre de 2026.
 - Su guía de integración indica una tarifa fija de $1.785 por depósito PSE, que su cotización SEP-38 no incluye.
@@ -143,7 +143,7 @@ npm start         # http://localhost:3000
 
 Pagar a proveedores necesita las llaves de los dos admins. En local salen de `npm run setup`. Una copia pública arrancada sin estado muestra los pagos, pero solo puede hacerlos si su proveedor de hosting define estas variables (nunca en el repo):
 
-- `FOUNDATION_ADMIN_SECRETS`: las dos llaves secretas de testnet de los admins, separadas por coma. Solo se usan las que corresponden a los admins de la tesorería.
+- `FOUNDATION_ADMIN_SECRETS`: las dos llaves secretas de testnet de los admins, separadas por coma. Solo se usan las que corresponden a los admins de la tesorería que usa ese servidor: para la demo pública, los dos admins de `deployments/testnet.json`.
 - `PAYOUT_PIN`: un PIN que el panel pide antes de pagar, para que ningún visitante gaste la tesorería de la demo.
 
 Otros comandos:
