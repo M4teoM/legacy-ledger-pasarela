@@ -223,6 +223,11 @@ td.num, th.num { text-align: right; }
 .legend { font-weight: 600; font-size: .95rem; margin: 20px 0 6px; padding: 0; }
 td .mono { white-space: nowrap; }
 td.date { white-space: nowrap; color: var(--ink-soft); }
+/* On a phone the date wraps, so the amount column stays in view. */
+@media (max-width: 520px) {
+  td.date { white-space: normal; min-width: 64px; }
+  table { font-size: .86rem; }
+}
 
 @media print {
   body { background: #fff; }
