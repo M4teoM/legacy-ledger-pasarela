@@ -15,7 +15,8 @@ import {
 } from './payouts.mjs';
 import { ensureFloat, preflight } from './preflight.mjs';
 import { membersOf, paymentEvents } from './spend.mjs';
-import { accountUrl, fromStroops, txUrl } from './stellar.mjs';
+import { sourceRef } from './donations.mjs';
+import { accountUrl, fromStroops, hashId, projectFundedEvents, txUrl } from './stellar.mjs';
 
 const notFound = (msg) => Object.assign(new Error(msg), { status: 404 });
 
@@ -117,7 +118,8 @@ export function spendRoutes({ state, readJson, rateLimit }) {
       let p = payouts.get(m[1]);
       if (!p) throw notFound('Pago no encontrado');
       if (p.status === 'done' && p.networkFeeXlm == null) p = (await settlePayoutFees(p.id).catch(() => p)) || p;
-      return publicPayout(p);
+      // Anyone with the code can read it: the supplier's tax id and Bre-B key stay out.
+      return publicPayout(p, { withPersonal: false });
     }],
 
     // Pre-demo check of every service a live donation and payment depend on.
@@ -140,13 +142,21 @@ export function spendRoutes({ state, readJson, rateLimit }) {
     // How a donation was spent: `payment_executed` events whose source is this donation.
     ['GET', /^\/api\/donations\/(LL-[A-Z0-9-]+)\/usage$/, async (_req, m) => {
       const d = donations.get(m[1]);
-      if (!d) throw notFound('Comprobante no encontrado');
-      const mine = (await payments(true)).filter((e) => e.source === d.sourceHash);
+      // A free host can restart with an empty disk, but the donation is still on
+      // Stellar: its project_funded event, found by the hash of its code, gives the amount.
+      const sourceHash = d?.sourceHash ?? hashId(sourceRef(m[1])).toString('hex');
+      let donatedUsdc = d?.usdc;
+      if (!d) {
+        const ev = (await projectFundedEvents(state.treasuryId, state.deployLedger)).find((e) => e.source === sourceHash);
+        if (!ev) throw notFound('Comprobante no encontrado');
+        donatedUsdc = Number(ev.amount).toFixed(2);
+      }
+      const mine = (await payments(true)).filter((e) => e.source === sourceHash);
       const byReceipt = new Map();
       for (const p of payouts.all()) for (const part of p.parts) byReceipt.set(part.receiptHash, { p, part });
       const used = mine.reduce((a, e) => a + Number(e.amount), 0);
       return {
-        donatedUsdc: d.usdc,
+        donatedUsdc,
         usedUsdc: used.toFixed(2),
         payments: mine.map((e) => {
           const hit = byReceipt.get(e.receiptHash);
