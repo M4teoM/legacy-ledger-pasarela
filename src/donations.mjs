@@ -6,6 +6,7 @@ import { MIN_COP, MAX_COP } from './config.mjs';
 import { donations, links } from './db.mjs';
 import { buyUsdc, fundTreasury, hashId, toStroops, txUrl } from './stellar.mjs';
 import { copToUsdc, getTrm } from './trm.mjs';
+import { anchorQuote, feesXlm, gatewayCosts, xlmPriceCop } from './costs.mjs';
 
 export const PAYMENT_METHODS = {
   pse: 'PSE',
@@ -36,9 +37,39 @@ function newId() {
   return `LL-${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8, 12)}`;
 }
 
+/**
+ * Pesos -> USDC. Uses the live quote of VANK, a Colombian anchor that takes
+ * pesos by PSE (what the conversion would cost in production), and falls back
+ * to the official TRM when the anchor does not answer.
+ */
 export async function quote(cop) {
-  const trm = await getTrm();
-  return { cop, trm: trm.value, trmDate: trm.validFrom, trmSource: trm.source, usdc: copToUsdc(cop, trm.value) };
+  const [trm, anchor] = await Promise.all([getTrm(), anchorQuote(cop)]);
+  const base = { cop, trm: trm.value, trmDate: trm.validFrom, trmSource: trm.source };
+  if (anchor) {
+    return {
+      ...base,
+      usdc: anchor.usdc,
+      rate: anchor.price,
+      rateSource: anchor.anchor,
+      anchorFeeCop: anchor.feeCop,
+      spreadPct: Number((((anchor.price - trm.value) / trm.value) * 100).toFixed(2)),
+    };
+  }
+  return { ...base, usdc: copToUsdc(cop, trm.value), rate: trm.value, rateSource: 'TRM', anchorFeeCop: null, spreadPct: 0 };
+}
+
+/** Network fee this donation really paid, in XLM and in pesos. */
+export async function settleFees(id) {
+  const d = donations.get(id);
+  if (!d || d.status !== 'done' || d.feeXlm != null) return d;
+  const hashes = Object.values(d.txs);
+  const [xlm, xlmCop] = await Promise.all([feesXlm(hashes), xlmPriceCop()]);
+  if (!(xlm > 0)) return d;
+  return donations.update(id, {
+    feeXlm: Number(xlm.toFixed(7)),
+    feeCop: xlmCop ? Math.max(1, Math.round(xlm * xlmCop)) : null,
+    xlmCop,
+  });
 }
 
 export function validateAmount(cop) {
@@ -68,6 +99,9 @@ export async function startDonation({ slug, cop, method, displayName }, ctx) {
     trm: q.trm,
     trmDate: q.trmDate,
     usdc: q.usdc,
+    rate: q.rate,
+    rateSource: q.rateSource,
+    spreadPct: q.spreadPct,
     method,
     displayName: (displayName || '').trim().slice(0, 60) || null,
     status: 'processing',
@@ -115,6 +149,7 @@ async function process(id, { state }) {
       completedAt: new Date().toISOString(),
     });
     console.log(`Donación ${id}: ${d.cop} COP -> ${d.usdc} USDC ${txUrl(fund.hash)}`);
+    await settleFees(id).catch((e) => console.warn(`Comisión de ${id}: ${e.message}`));
   } catch (e) {
     console.error(`Donación ${id} falló:`, e);
     donations.update(id, { status: 'failed', error: e.message });
@@ -131,6 +166,12 @@ export function publicDonation(d) {
     trm: d.trm,
     trmDate: d.trmDate,
     usdc: d.usdc,
+    rate: d.rate ?? d.trm,
+    rateSource: d.rateSource ?? 'TRM',
+    spreadPct: d.spreadPct ?? 0,
+    feeXlm: d.feeXlm ?? null,
+    feeCop: d.feeCop ?? null,
+    gateway: gatewayCosts(d.cop),
     method: PAYMENT_METHODS[d.method],
     displayName: d.displayName,
     status: d.status,

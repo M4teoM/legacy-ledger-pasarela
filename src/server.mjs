@@ -4,7 +4,8 @@ import { extname, join, normalize } from 'node:path';
 import QRCode from 'qrcode';
 import { PORT, PUBLIC_URL, ROOT, MIN_COP, MAX_COP, USDC_SAC, requireState } from './config.mjs';
 import { donations, links } from './db.mjs';
-import { publicDonation, quote, startDonation, sourceRef, validateAmount } from './donations.mjs';
+import { publicDonation, quote, settleFees, startDonation, sourceRef, validateAmount } from './donations.mjs';
+import { ANCHOR, CARD_GATEWAY_REFERENCE, costTable, gatewayCosts, xlmPriceCop } from './costs.mjs';
 import { createLink } from './links.mjs';
 import {
   accountUrl,
@@ -73,6 +74,15 @@ async function chainSnapshot(force = false) {
   return chainCache.data;
 }
 
+// Typical network fee of one donation in pesos: the median of what past
+// donations really paid, or 0.1 XLM (a fund() call) before there are any.
+async function networkFeeEstimateCop() {
+  const paid = donations.all().map((d) => d.feeCop).filter((v) => v != null).sort((a, b) => a - b);
+  if (paid.length) return paid[Math.floor(paid.length / 2)];
+  const xlmCop = await xlmPriceCop();
+  return xlmCop ? Math.max(1, Math.round(0.1 * xlmCop)) : null;
+}
+
 function raisedByProject(events) {
   const out = {};
   for (const e of events) out[e.project] = (out[e.project] || 0) + Number(e.amount);
@@ -86,7 +96,28 @@ const routes = [
 
   ['GET', /^\/api\/config$/, async () => {
     const trm = await getTrm();
+    const settled = donations.all().filter((d) => d.status === 'done' && d.feeCop != null);
+    const donatedCop = settled.reduce((a, d) => a + d.cop, 0);
+    const feesCop = settled.reduce((a, d) => a + d.feeCop, 0);
+    const [sample, feeEstimate] = await Promise.all([quote(100000).catch(() => null), networkFeeEstimateCop()]);
     return {
+      costs: {
+        table: costTable([50000, 100000, 200000, 500000], {
+          spreadPct: sample?.rateSource === ANCHOR.name ? sample.spreadPct : 0,
+          networkFeeCop: feeEstimate,
+        }),
+        spreadPct: sample?.rateSource === ANCHOR.name ? sample.spreadPct : null,
+        depositFeeCop: ANCHOR.depositFeeCop,
+        networkFeeCop: feeEstimate,
+        donations: settled.length,
+        donatedCop,
+        feesCop,
+        avgFeeCop: settled.length ? Math.round(feesCop / settled.length) : null,
+        feesPct: donatedCop ? Number(((feesCop / donatedCop) * 100).toFixed(3)) : null,
+        gatewayCop: gatewayCosts(donatedCop),
+        gatewaySource: CARD_GATEWAY_REFERENCE.source,
+        anchor: { name: ANCHOR.name, url: ANCHOR.url },
+      },
       foundation: state.foundation.name,
       treasuryId: state.treasuryId,
       treasuryUrl: contractUrl(state.treasuryId),
@@ -104,7 +135,8 @@ const routes = [
     const cop = Number(url.searchParams.get('cop'));
     const err = validateAmount(cop);
     if (err) throw Object.assign(new Error(err), { status: 400 });
-    return quote(cop);
+    const [q, feeCop] = await Promise.all([quote(cop), networkFeeEstimateCop()]);
+    return { ...q, networkFeeCop: feeCop, gateway: gatewayCosts(cop) };
   }],
 
   ['GET', /^\/api\/links$/, async () => {
@@ -154,9 +186,16 @@ const routes = [
   }],
 
   ['GET', /^\/api\/donations\/(LL-[A-Z0-9-]+)$/, async (_req, m) => {
-    const d = donations.get(m[1]);
+    let d = donations.get(m[1]);
     if (!d) throw Object.assign(new Error('Comprobante no encontrado'), { status: 404 });
-    return { ...publicDonation(d), foundation: state.foundation.name, treasuryUrl: contractUrl(state.treasuryId) };
+    if (d.status === 'done' && d.feeXlm == null) d = (await settleFees(d.id).catch(() => d)) || d;
+    return {
+      ...publicDonation(d),
+      foundation: state.foundation.name,
+      treasuryUrl: contractUrl(state.treasuryId),
+      anchor: { name: ANCHOR.name, url: ANCHOR.url },
+      gatewaySource: CARD_GATEWAY_REFERENCE.source,
+    };
   }],
 
   // Independent check: read the event back from Stellar, not from our database.
@@ -172,7 +211,28 @@ const routes = [
     const { events, balance } = await chainSnapshot();
     const trm = await getTrm();
     const byHash = Object.fromEntries(links.all().map((l) => [l.projectHash, l.title]));
+    const settled = donations.all().filter((d) => d.status === 'done' && d.feeCop != null);
+    const donatedCop = settled.reduce((a, d) => a + d.cop, 0);
+    const feesCop = settled.reduce((a, d) => a + d.feeCop, 0);
+    const [sample, feeEstimate] = await Promise.all([quote(100000).catch(() => null), networkFeeEstimateCop()]);
     return {
+      costs: {
+        table: costTable([50000, 100000, 200000, 500000], {
+          spreadPct: sample?.rateSource === ANCHOR.name ? sample.spreadPct : 0,
+          networkFeeCop: feeEstimate,
+        }),
+        spreadPct: sample?.rateSource === ANCHOR.name ? sample.spreadPct : null,
+        depositFeeCop: ANCHOR.depositFeeCop,
+        networkFeeCop: feeEstimate,
+        donations: settled.length,
+        donatedCop,
+        feesCop,
+        avgFeeCop: settled.length ? Math.round(feesCop / settled.length) : null,
+        feesPct: donatedCop ? Number(((feesCop / donatedCop) * 100).toFixed(3)) : null,
+        gatewayCop: gatewayCosts(donatedCop),
+        gatewaySource: CARD_GATEWAY_REFERENCE.source,
+        anchor: { name: ANCHOR.name, url: ANCHOR.url },
+      },
       foundation: state.foundation.name,
       treasuryId: state.treasuryId,
       treasuryUrl: contractUrl(state.treasuryId),
@@ -208,6 +268,13 @@ const server = createServer(async (req, res) => {
     send(res, status, { error: status >= 500 ? 'Error interno, intenta de nuevo' : err.message });
   }
 });
+
+// Donations made before fees were tracked get theirs read from the network.
+(async () => {
+  for (const d of donations.all()) {
+    if (d.status === 'done' && d.feeXlm == null) await settleFees(d.id).catch(() => {});
+  }
+})();
 
 server.listen(PORT, () => {
   console.log(`Pasarela lista en ${PUBLIC_URL}`);
