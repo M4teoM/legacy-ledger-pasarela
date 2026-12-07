@@ -6,6 +6,7 @@ Proyecto para el bounty **Pasarela de pagos** del hackathon Legacy Ledger (Truwa
 
 ## Demo pública
 
+- **Video de la demo (2:54): https://youtu.be/PjgltxEOeuw**
 - Panel de la fundación: https://legacy-ledger-pasarela.onrender.com
 - Página de donación: https://legacy-ledger-pasarela.onrender.com/d/mercados-para-30-familias
 
@@ -184,6 +185,8 @@ Pago a un proveedor en la misma tesorería: `PG-RWP2-JW6L`, $20.000 por Bre-B (s
   - presupuesto propuesto y aprobado: [`bd4f7a19…`](https://stellar.expert/explorer/testnet/tx/bd4f7a19e2ef380aab35f1adae0e5c9c77eb34a86d33db129ad668d3b32c6e85) · [`41147025…`](https://stellar.expert/explorer/testnet/tx/41147025ba652904476c562601da59f51ed74faacf4bd038b1dc46ad5af02987)
   - pago propuesto por el admin 1: [`f73904c4…`](https://stellar.expert/explorer/testnet/tx/f73904c4e6242666b1ecec2206e7635be8a3313cb2ad17adc74b66d59a8f9249)
   - pago aprobado por el admin 2 y `payment_executed`: [`3579a16f…`](https://stellar.expert/explorer/testnet/tx/3579a16fccd22cf0d88b65c98b9cf71a3610f12aedb32b4565b6e7da2afd9aa6)
+
+La del video: la donación `LL-FXZ3-39FJ-EKSL` de $100.000 por PSE (simulado) = 28,27 USDC ([`fund()`](https://stellar.expert/explorer/testnet/tx/12effebe4fd31351529945cb537f70253d951dc6516b3d6e542ccfbacf984e23)) y el pago de $50.000 a "Agromercado La Vega" con la factura FE-4221 = 15,11 USDC, que costó $2.155 ([pago aprobado y `payment_executed`](https://stellar.expert/explorer/testnet/tx/176f46bf2c2f11b1a6758dfa4b43ec028b9abef9e47c698bb4cb0f68a50cfa0a)). Se grabó con el servidor local, conectado a esta misma tesorería.
 
 Primer pago a un proveedor, en una instancia de desarrollo ([tesorería `CDYIRQTH…RWD7`](https://stellar.expert/explorer/testnet/contract/CDYIRQTHDYRCJ4YBAZRFFXOVKIIOUY64EXNVQD55FX66JOGCH25IRWD7?filter=events)): $30.000 a "Distribuidora El Cerro SAS" = 9,28 USDC con la cotización de VANK, desde la donación `LL-JSRN-2CXT-6HXR`:
   - presupuesto propuesto y aprobado: [`63f8b1e7…`](https://stellar.expert/explorer/testnet/tx/63f8b1e7fc2d42dc4ae9f9a7783621931ddedfd08c6b6f145a78a4bc8103e84f) · [`443e2ab7…`](https://stellar.expert/explorer/testnet/tx/443e2ab79c0d24e281aa96e83302166d38cbbdbbf9e41e4a17897d629d453126)
