@@ -87,8 +87,9 @@ El comprobante del donante lee los eventos `payment_executed` cuyo `source` es s
 | `fund()` en la tesorería y el evento `project_funded` | Los XLM de la pasarela salen de Friendbot (testnet) |
 | Lectura de donaciones y saldo desde la red | El depósito por PSE a través de VANK: su sandbox de testnet no respondió, así que no se ejecuta |
 | Costo de red de cada donación (`fee_charged` de sus dos transacciones) | |
-| Cotización de VANK (SEP-38 de producción, solo lectura) | |
+| Cotización de VANK (SEP-38 de producción, solo lectura) | Las pantallas de PSE, Nequi y tarjeta: lo que se escribe en ellas no sale del navegador |
 | TRM oficial del día, leída en vivo de datos.gov.co | |
+| Costo de cada pago a proveedor: comisión de VANK más el `fee_charged` de sus cuatro transacciones | |
 
 En producción, el cobro en pesos y la conversión a USDC los haría VANK (SEP-24 o SEP-6, con su cotización firme SEP-38), y la fundación retiraría a pesos con VANK a su llave Bre-B.
 
@@ -116,6 +117,8 @@ Con una tarifa fija, cuanto más grande la donación, más barata en proporción
 
 **Cuando la fundación paga en pesos.** Pagarle a un proveedor por Bre-B devuelve los dólares a pesos, y eso también cuesta. El 6 de diciembre de 2026, VANK vendía el dólar a $3.538,31 y lo compraba a $3.432,95, una diferencia de 3,07 %. Su comisión de salida fue de $1.785 más 0,1 % ($1.819 por 10 USDC, $2.128 por 100 y $5.218 por 1.000). Ida y vuelta, pasar por dólares cuesta alrededor de 3 % más las comisiones fijas, parecido a una pasarela por porcentaje. Esta pasarela sale más barata cuando la fundación guarda los dólares o paga en USDC, y conviene pagar montos grandes, no donación por donación. Lo que no cambia es que cada peso queda registrado en público.
 
+El panel mide lo que costó cada pago a proveedor. En la demo, pagar $50.000 costó $2.088 (4,2 %): $1.837 de comisión de VANK y $251 de red por las cuatro transacciones de Truway (presupuesto y pago, cada uno propuesto y aprobado). Pagar $15.000 costó $2.053 (13,7 %). Con la comisión fija, la salida a pesos también conviene en pagos grandes.
+
 Pendiente para producción: confirmar la tarifa con VANK, que pide registrar el dominio de la plataforma y certificar tres transacciones en su sandbox.
 
 ## Probarlo
@@ -130,15 +133,18 @@ npm run setup     # crea las cuentas de testnet y despliega la tesorería de la 
 npm start         # http://localhost:3000
 ```
 
-1. Abre http://localhost:3000. Es el panel de la fundación.
+1. Abre http://localhost:3000. Es el panel de la fundación. Arriba, **"✓ Listo para la demo"** revisa contra los servicios reales la red, el XLM de la pasarela, la liquidez del DEX, el inventario de USDC, la TRM, VANK en los dos sentidos y las llaves de los admins, y dice qué corregir si algo falla.
 2. Crea un enlace de pago (por ejemplo "Mercados para 30 familias", meta $2.000.000) y pulsa **Abrir**.
-3. Elige un monto, un medio de pago y pulsa **Donar**. En unos 10 segundos llegas al comprobante con "✓ Verificado en Stellar".
+3. Elige un monto, un medio de pago y pulsa **Donar**. Aparece la pantalla simulada de PSE, Nequi o tarjeta; al aprobar, en unos 10 segundos llegas al comprobante con "✓ Verificado en Stellar". Desde ahí se comparte por WhatsApp o se guarda en PDF.
 4. Pulsa **Ver el registro público**. En Stellar Expert verás la llamada `fund(...)` al contrato de la fundación con el monto. Los eventos `project_funded` aparecen en la pestaña **Events** del contrato (el botón "Tesorería en Stellar" del panel abre directamente esa pestaña).
 5. Vuelve al panel: la donación aparece leída de la red y el saldo de la tesorería subió.
 6. En **Pagar a un proveedor en pesos**, elige la campaña, llena proveedor, NIT, llave Bre-B, factura y monto. Verás cuántos USDC salen con la cotización de VANK. Pulsa **Proponer y aprobar el pago**: en unos 30 segundos pasan el presupuesto, la propuesta del admin 1 y la aprobación del admin 2, y el pago aparece en **Pagos de la fundación**, leído de la red.
 7. Abre otra vez el comprobante de la donación: en **Así se usó tu donación** aparece el pago al proveedor.
 
-Pagar a proveedores necesita las llaves de los dos admins, que solo existen en la instancia creada con `npm run setup`. Una copia pública arrancada sin estado muestra los pagos, pero no puede hacerlos.
+Pagar a proveedores necesita las llaves de los dos admins. En local salen de `npm run setup`. Una copia pública arrancada sin estado muestra los pagos, pero solo puede hacerlos si su proveedor de hosting define estas variables (nunca en el repo):
+
+- `FOUNDATION_ADMIN_SECRETS`: las dos llaves secretas de testnet de los admins, separadas por coma. Solo se usan las que corresponden a los admins de la tesorería.
+- `PAYOUT_PIN`: un PIN que el panel pide antes de pagar, para que ningún visitante gaste la tesorería de la demo.
 
 Otros comandos:
 
@@ -147,7 +153,10 @@ npm run donate -- 80000   # donación de punta a punta desde la terminal
 npm run payout -- 30000   # pago de $30.000 a un proveedor con las donaciones de la primera campaña
 npm test                  # pruebas unitarias (montos, TRM, hashes, límites)
 npm run topup             # recarga ~10.000 XLM de testnet a la cuenta de la pasarela
+npm run float -- 50       # compra 50 USDC de inventario, por si el DEX se queda sin liquidez en vivo
 ```
+
+Si el servidor se reinicia a mitad de una donación, al arrancar la retoma desde el paso en que quedó y nunca compra USDC dos veces. Si `fund()` falla, se reintenta, y antes de cada intento se revisa en la red que la donación no haya quedado registrada ya. Si el DEX no tiene liquidez, la donación usa el inventario de USDC de la pasarela, y el comprobante lo dice.
 
 Para escanear el QR desde un celular en la misma red Wi-Fi, arranca con la IP de tu computador:
 
@@ -185,12 +194,13 @@ src/
   payouts.mjs     pago a proveedores: cotizar, repartir entre donaciones, presupuestar, pagar
   offramp.mjs     salida a pesos: cotización de VANK por Bre-B y su cuenta de testnet
   routes-spend.mjs API de pagos, miembros de la tesorería y uso de cada donación
+  preflight.mjs   revisión previa de la demo contra los servicios reales
   db.mjs          almacenamiento local en JSON (fuera de la cadena)
 public/
   index.html      panel de la fundación
   donate.html     página de donación
   receipt.html    comprobante verificable
-scripts/          setup, donación y pago por terminal, recarga de XLM
+scripts/          setup, donación y pago por terminal, recarga de XLM, inventario de USDC
 test/             pruebas unitarias (node:test)
 ```
 
@@ -201,6 +211,7 @@ test/             pruebas unitarias (node:test)
 - Solo testnet. Monto por donación entre $5.000 y $2.000.000 para que el XLM de Friendbot alcance.
 - El panel de la fundación no tiene inicio de sesión: es una demo.
 - Las donaciones se procesan una a la vez porque las firma la misma cuenta.
+- En la demo, las llaves de los dos admins están en el mismo servidor para poder mostrar el pago completo. En producción cada admin propondría o aprobaría desde su propio dispositivo; el contrato ya exige que sean dos personas distintas.
 - El RPC público guarda unos 7 días de eventos. Para un historial más largo haría falta un indexador o la API de Truway.
 - Las donaciones registradas aquí no aparecen en el panel de Truway: la API pública de Truway es de solo lectura y no tiene un endpoint para registrar donaciones. El registro es el evento `project_funded` del estándar en la tesorería de la fundación.
 
