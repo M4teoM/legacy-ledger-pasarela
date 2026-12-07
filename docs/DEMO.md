@@ -1,6 +1,6 @@
 # Guion de demo (3 a 4 minutos)
 
-**Antes de empezar:** `npm start` corriendo, el panel abierto en http://localhost:3000 y un enlace ya creado. Si vas a escanear el QR con el celular, arranca con `PUBLIC_URL=http://<tu-IP>:3000 npm start`.
+**Antes de empezar:** abre la demo pública https://legacy-ledger-pasarela.onrender.com un par de minutos antes, porque tarda cerca de un minuto en despertar. Con ella el QR funciona desde cualquier celular. Para correrla en local: `npm start`, el panel en http://localhost:3000 y, si vas a escanear el QR, `PUBLIC_URL=http://<tu-IP>:3000 npm start`.
 
 ## 1. El problema (20 s)
 
@@ -37,5 +37,6 @@
 ## Si algo falla en vivo
 
 - Si una donación falla por liquidez del DEX, reintenta con otro monto.
-- Si se acaba el XLM de la pasarela: `npm run topup`.
+- Si se acaba el XLM de la pasarela: `npm run topup` en local. En Render basta con reiniciar el servicio: arranca con una cuenta nueva de Friendbot.
+- Si la demo pública no responde, usa la local con `npm start`. Las dos registran en la misma tesorería.
 - Como respaldo, la donación `LL-2VU2-QJPR-LUXX` del README tiene sus enlaces a Stellar Expert.

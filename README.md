@@ -4,6 +4,16 @@
 
 Proyecto para el bounty **Pasarela de pagos** del hackathon Legacy Ledger (Truway × Comunidad JaveBlockchain, Stellar).
 
+## Demo pública
+
+- Panel de la fundación: https://legacy-ledger-pasarela.onrender.com
+- Página de donación: https://legacy-ledger-pasarela.onrender.com/d/mercados-para-30-familias
+
+Corre en el plan gratis de Render a partir de este repo ([`render.yaml`](render.yaml)) y no guarda secretos: al arrancar crea su propia cuenta de testnet con Friendbot y usa la tesorería publicada en [`deployments/testnet.json`](deployments/testnet.json).
+
+- Si nadie la usa durante 15 minutos se apaga, y la primera visita tarda cerca de un minuto en despertarla.
+- Su disco no es persistente. Al reiniciarse pierde los enlaces creados y los datos que no van a la red, como el monto en pesos y el medio de pago. Las donaciones siguen en Stellar: el panel las vuelve a leer de la red y cada comprobante se reconstruye desde su evento `project_funded`.
+
 ## Qué ve cada persona
 
 | Quien dona | La fundación |
