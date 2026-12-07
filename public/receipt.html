@@ -25,7 +25,8 @@
       <dl class="kv">
         <dt>Donaste</dt><dd id="r-cop">—</dd>
         <dt>La fundación recibió</dt><dd id="r-usd">—</dd>
-        <dt>Tasa usada (TRM)</dt><dd id="r-trm">—</dd>
+        <dt id="r-rate-label">Tasa usada</dt><dd id="r-trm">—</dd>
+        <dt>Costo de la red</dt><dd id="r-fee">—</dd>
         <dt>Medio de pago</dt><dd id="r-method">—</dd>
         <dt>Fecha</dt><dd id="r-date">—</dd>
         <dt>Comprobante</dt><dd class="code-big" id="r-code">—</dd>
@@ -47,6 +48,8 @@
           <dt>Tesorería de la fundación (contrato Truway budget-treasury)</dt><dd><a class="mono" id="t-treasury" target="_blank" rel="noopener"></a></dd>
           <dt>Transacción del registro (evento project_funded)</dt><dd><a class="mono" id="t-record" target="_blank" rel="noopener"></a></dd>
           <dt>Transacción de conversión a USDC</dt><dd><a class="mono" id="t-convert" target="_blank" rel="noopener"></a></dd>
+          <dt>Costo de red cobrado por Stellar</dt><dd id="t-fee">—</dd>
+          <dt>Conversión</dt><dd id="t-rate">—</dd>
           <dt>Proyecto (SHA-256)</dt><dd class="mono" id="t-project"></dd>
           <dt>Origen de la donación: SHA-256 de <code id="t-source-ref"></code></dt><dd class="mono" id="t-source"></dd>
         </dl>
@@ -87,7 +90,17 @@
       $('subtitle').textContent = `Tu aporte a «${d.linkTitle}» ya está en la tesorería de ${d.foundation}.`;
       $('r-cop').textContent = cop(d.cop);
       $('r-usd').textContent = usd(d.usdc);
-      $('r-trm').textContent = rate(d.trm);
+      $('r-rate-label').textContent = d.rateSource === 'TRM' ? 'Tasa usada (TRM oficial)' : `Tasa usada (${d.rateSource}, por PSE)`;
+      $('r-trm').textContent = rate(d.rate);
+      $('r-fee').textContent = d.feeCop != null ? `${cop(d.feeCop)} (lo pagó la pasarela)` : 'Calculando…';
+      if (d.feeXlm != null) {
+        $('t-fee').textContent = `${d.feeXlm.toLocaleString('es-CO', { maximumFractionDigits: 7 })} XLM en total por las dos transacciones${d.feeCop != null ? `, unos ${cop(d.feeCop)} al precio de hoy` : ''}.`;
+      }
+      if (d.rateSource !== 'TRM') {
+        $('t-rate').textContent = `${rate(d.rate)} por dólar, cotización en vivo de ${d.rateSource} (SEP-38) para pagos por PSE: ${d.spreadPct.toLocaleString('es-CO')} % sobre la TRM oficial de ${rate(d.trm)}.`;
+      } else {
+        $('t-rate').textContent = `TRM oficial de ${rate(d.trm)}${d.trmDate ? ` (${d.trmDate})` : ''}.`;
+      }
       $('r-method').textContent = `${d.method} (simulado)`;
       $('r-date').textContent = date(d.completedAt || d.createdAt);
       $('r-code').textContent = d.id;
