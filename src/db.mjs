@@ -10,6 +10,7 @@ function load() {
   db = existsSync(DB_FILE)
     ? JSON.parse(readFileSync(DB_FILE, 'utf8'))
     : { links: [], donations: [] };
+  db.payouts ??= [];
   return db;
 }
 
@@ -43,5 +44,22 @@ export const donations = {
     Object.assign(d, patch);
     persist();
     return d;
+  },
+};
+
+// Payments the foundation made from its treasury to suppliers, paid out in pesos.
+export const payouts = {
+  all: () => load().payouts,
+  get: (id) => load().payouts.find((p) => p.id === id),
+  add(p) {
+    load().payouts.push(p);
+    persist();
+    return p;
+  },
+  update(id, patch) {
+    const p = payouts.get(id);
+    Object.assign(p, patch);
+    persist();
+    return p;
   },
 };
