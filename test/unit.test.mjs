@@ -59,3 +59,12 @@ test('a fixed PSE fee gets cheaper than a percentage as donations grow', async (
   assert.ok(large.oursPct < small.oursPct);
   assert.ok(large.ours < Math.min(...large.gateway.map((g) => g.cop)));
 });
+
+test('a failed donation tells the donor what really happens next', async () => {
+  const { publicDonation, MAX_RETRIES } = await import('../src/donations.mjs');
+  const base = { id: 'LL-AAAA-BBBB-CCCC', cop: 50_000, method: 'pse', status: 'failed', txs: {} };
+  assert.match(publicDonation(base).error, /No se hizo ningún cobro/);
+  assert.match(publicDonation({ ...base, txs: { convert: 'abc' }, retries: 1 }).error, /reintentamos solo en un minuto/);
+  assert.match(publicDonation({ ...base, convertedFrom: 'float', retries: 1 }).error, /reintentamos solo en un minuto/);
+  assert.match(publicDonation({ ...base, txs: { convert: 'abc' }, retries: MAX_RETRIES }).error, /Guarda tu código/);
+});

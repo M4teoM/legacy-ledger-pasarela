@@ -122,7 +122,7 @@ export async function startDonation({ slug, cop, method, displayName }, ctx) {
  */
 export function resumePending(ctx) {
   const pending = donations.all().filter(
-    (d) => d.status === 'processing' || (d.status === 'failed' && d.txs.convert && !d.txs.record),
+    (d) => d.status === 'processing' || (d.status === 'failed' && converted(d) && !d.txs.record),
   );
   for (const d of pending) {
     console.log(`Retomando la donación ${d.id} desde el paso ${d.step}`);
@@ -176,7 +176,8 @@ async function record(platform, state, d) {
   throw last;
 }
 
-async function process(id, { state }) {
+async function process(id, ctx) {
+  const { state } = ctx;
   const platform = Keypair.fromSecret(state.platform.secret);
   const d = donations.get(id);
   try {
@@ -214,7 +215,25 @@ async function process(id, { state }) {
   } catch (e) {
     console.error(`Donación ${id} falló:`, e);
     donations.update(id, { status: 'failed', error: e.message });
+    scheduleRetry(id, ctx);
   }
+}
+
+export const MAX_RETRIES = 3;
+const converted = (d) => Boolean(d.txs.convert || d.convertedFrom);
+
+// A donation whose USDC is already in hand is recorded again a minute later, a
+// few times, without waiting for the server to restart.
+function scheduleRetry(id, ctx) {
+  const d = donations.get(id);
+  if (!converted(d) || d.txs.record || (d.retries || 0) >= MAX_RETRIES) return;
+  donations.update(id, { retries: (d.retries || 0) + 1 });
+  setTimeout(() => {
+    if (donations.get(id)?.status !== 'failed') return;
+    console.log(`Reintentando el registro de la donación ${id}`);
+    donations.update(id, { status: 'processing', error: null });
+    chain = chain.then(() => process(id, ctx)).catch(() => {});
+  }, 60_000).unref();
 }
 
 export function publicDonation(d) {
@@ -238,8 +257,10 @@ export function publicDonation(d) {
     status: d.status,
     step: d.step,
     error: d.status === 'failed'
-      ? d.txs.convert
-        ? 'Tu aporte ya se convirtió, pero falta registrarlo en la tesorería. Lo reintentaremos automáticamente.'
+      ? converted(d)
+        ? (d.retries || 0) < MAX_RETRIES
+          ? 'Tu aporte ya se convirtió, pero falta registrarlo en la tesorería. Lo reintentamos solo en un minuto: vuelve a abrir tu comprobante en un rato.'
+          : 'Tu aporte ya se convirtió, pero no pudimos registrarlo en la tesorería. Guarda tu código de comprobante: la fundación lo puede revisar.'
         : 'No pudimos completar la donación. No se hizo ningún cobro.'
       : null,
     convertedFrom: d.convertedFrom ?? 'dex',
