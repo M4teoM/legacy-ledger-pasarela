@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comprobante de donación</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <div class="notice" role="note">
+    <div class="wrap narrow">Demo en red de pruebas. El pago en pesos fue simulado; el registro en Stellar es real y público.</div>
+  </div>
+  <header class="topbar">
+    <div class="wrap narrow"><span class="brand" id="foundation">Fundación</span></div>
+  </header>
+
+  <main class="wrap narrow">
+    <article class="card" id="receipt">
+      <div class="receipt-head">
+        <div class="check" aria-hidden="true">✓</div>
+        <h1 id="headline">Cargando…</h1>
+        <p class="muted" id="subtitle"></p>
+      </div>
+
+      <dl class="kv">
+        <dt>Donaste</dt><dd id="r-cop">—</dd>
+        <dt>La fundación recibió</dt><dd id="r-usd">—</dd>
+        <dt>Tasa usada (TRM)</dt><dd id="r-trm">—</dd>
+        <dt>Medio de pago</dt><dd id="r-method">—</dd>
+        <dt>Fecha</dt><dd id="r-date">—</dd>
+        <dt>Comprobante</dt><dd class="code-big" id="r-code">—</dd>
+      </dl>
+
+      <div style="text-align:center;margin:20px 0 4px">
+        <span class="verified pending" id="verify-badge" aria-live="polite">Verificando en la red pública…</span>
+      </div>
+      <p class="hint" style="text-align:center" id="verify-text"></p>
+
+      <div style="display:grid;gap:8px;margin-top:16px">
+        <a class="btn btn-block" id="r-explorer" href="#" target="_blank" rel="noopener">Ver el registro público</a>
+        <button class="btn-ghost btn-block" id="r-share" type="button">Copiar enlace del comprobante</button>
+      </div>
+
+      <details>
+        <summary>Detalles técnicos para verificar</summary>
+        <dl class="kv">
+          <dt>Tesorería de la fundación (contrato Truway budget-treasury)</dt><dd><a class="mono" id="t-treasury" target="_blank" rel="noopener"></a></dd>
+          <dt>Transacción del registro (evento project_funded)</dt><dd><a class="mono" id="t-record" target="_blank" rel="noopener"></a></dd>
+          <dt>Transacción de conversión a USDC</dt><dd><a class="mono" id="t-convert" target="_blank" rel="noopener"></a></dd>
+          <dt>Proyecto (SHA-256)</dt><dd class="mono" id="t-project"></dd>
+          <dt>Origen de la donación: SHA-256 de <code id="t-source-ref"></code></dt><dd class="mono" id="t-source"></dd>
+        </dl>
+        <p class="hint">Tu navegador calcula el SHA-256 de tu código de comprobante y lo compara con el campo <code>source</code> del evento leído de Stellar. En la red solo hay ese hash: ni tu nombre ni tus datos.</p>
+      </details>
+    </article>
+    <p class="foot">Registro con <a href="https://truway.gitbook.io/docs" target="_blank" rel="noopener">Truway</a> · Proof of Spend sobre Stellar</p>
+  </main>
+
+  <script type="module">
+    import { api, cop, usd, date, sha256Hex } from '/assets/common.js';
+    const $ = (id) => document.getElementById(id);
+    const id = location.pathname.split('/').pop();
+
+    function link(el, url, text) {
+      el.href = url;
+      el.textContent = text;
+    }
+
+    async function load() {
+      let d;
+      try {
+        d = await api(`/api/donations/${id}`);
+      } catch (e) {
+        $('headline').textContent = 'No encontramos este comprobante';
+        document.querySelector('.check').classList.add('hidden');
+        return;
+      }
+      if (d.status === 'processing') return setTimeout(load, 1000);
+      $('foundation').textContent = d.foundation;
+      if (d.status === 'failed') {
+        $('headline').textContent = 'La donación no se completó';
+        $('subtitle').textContent = d.error;
+        document.querySelector('.check').classList.add('hidden');
+        return;
+      }
+      $('headline').textContent = d.displayName ? `¡Gracias, ${d.displayName}!` : '¡Gracias por tu donación!';
+      $('subtitle').textContent = `Tu aporte a «${d.linkTitle}» ya está en la tesorería de ${d.foundation}.`;
+      $('r-cop').textContent = cop(d.cop);
+      $('r-usd').textContent = usd(d.usdc);
+      $('r-trm').textContent = `${cop(d.trm)}${d.trmDate ? ` (${d.trmDate})` : ''}`;
+      $('r-method').textContent = `${d.method} (simulado)`;
+      $('r-date').textContent = date(d.completedAt || d.createdAt);
+      $('r-code').textContent = d.id;
+      $('r-explorer').href = d.txs.record.url;
+      link($('t-treasury'), d.treasuryUrl, d.treasuryUrl.split('/').pop());
+      link($('t-record'), d.txs.record.url, d.txs.record.hash);
+      link($('t-convert'), d.txs.convert.url, d.txs.convert.hash);
+      $('t-project').textContent = d.projectHash;
+      $('t-source-ref').textContent = d.sourceRef;
+      $('t-source').textContent = d.sourceHash;
+      verify(d);
+    }
+
+    async function verify(d) {
+      const badge = $('verify-badge');
+      try {
+        const [onchain, mine] = await Promise.all([api(`/api/donations/${id}/onchain`), sha256Hex(d.sourceRef)]);
+        const ev = onchain.event;
+        const ok = onchain.found && ev.source === mine && Number(ev.amount) === Number(d.usdc) && ev.project === d.projectHash;
+        if (ok) {
+          badge.className = 'verified';
+          badge.textContent = '✓ Verificado en Stellar';
+          $('verify-text').textContent = `El evento project_funded del ledger ${ev.ledger} registra ${usd(ev.amount)} para este comprobante.`;
+        } else {
+          badge.className = 'verified failed';
+          badge.textContent = 'No se encontró en la red';
+          $('verify-text').textContent = 'El registro puede tardar unos segundos en aparecer. Recarga la página.';
+        }
+      } catch {
+        badge.className = 'verified pending';
+        badge.textContent = 'No se pudo consultar la red ahora';
+      }
+    }
+
+    $('r-share').addEventListener('click', async () => {
+      await navigator.clipboard.writeText(location.href).catch(() => {});
+      $('r-share').textContent = 'Enlace copiado';
+      setTimeout(() => ($('r-share').textContent = 'Copiar enlace del comprobante'), 2000);
+    });
+
+    load();
+  </script>
+</body>
+</html>
