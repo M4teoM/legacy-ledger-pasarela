@@ -72,7 +72,7 @@
   </main>
 
   <script type="module">
-    import { api, cop, usd, date, esc, short } from '/assets/common.js';
+    import { api, cop, usd, dateShort, esc, short } from '/assets/common.js';
     const $ = (id) => document.getElementById(id);
 
     async function loadFoundation() {
@@ -87,10 +87,10 @@
         $('trm-note').textContent = `TRM ${cop(f.trm.value)} · ${f.trm.source}${f.trm.validFrom ? `, vigente desde ${f.trm.validFrom}` : ''}.`;
         $('donations').innerHTML = f.donations.length
           ? f.donations.map((d) => `<tr>
-              <td>${esc(date(d.closedAt))}</td>
+              <td class="date">${esc(dateShort(d.closedAt))}</td>
               <td>${esc(d.projectTitle)}</td>
               <td class="num"><strong>${esc(usd(d.amount))}</strong><br><small>≈ ${esc(cop(Math.round(Number(d.amount) * f.trm.value)))}</small></td>
-              <td><a href="${esc(d.txUrl)}" target="_blank" rel="noopener" class="mono">${esc(short(d.txHash))}</a></td>
+              <td><a href="${esc(d.txUrl)}" target="_blank" rel="noopener" class="mono">${esc(short(d.txHash, 4))} ↗</a></td>
             </tr>`).join('')
           : '<tr><td colspan="4" class="empty">Todavía no hay donaciones. Abre uno de tus enlaces y haz la primera.</td></tr>';
       } catch (e) {
