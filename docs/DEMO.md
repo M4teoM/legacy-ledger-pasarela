@@ -52,3 +52,5 @@
 - Como respaldo, la donación `LL-2VU2-QJPR-LUXX` del README tiene sus enlaces a Stellar Expert.
 - Si dice que la factura ya respalda otro pago, cambia el número. Es la regla del contrato y se puede mostrar: repetir la misma factura no deja gastar dos veces.
 - Si un pago dice que la campaña no tiene fondos, haz antes una donación a esa campaña: un pago solo sale de las donaciones que ella recibió.
+- Un pago sale de las donaciones más antiguas de la campaña. Para que el comprobante de la donación del paso 3 muestre "Así se usó tu donación", paga desde la campaña creada en el paso 2.
+- Para el video con voz de ElevenLabs, el texto y lo que va en pantalla están en [NARRACION.md](NARRACION.md).
