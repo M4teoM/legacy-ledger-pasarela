@@ -57,7 +57,7 @@
   </main>
 
   <script type="module">
-    import { api, cop, usd, date, sha256Hex } from '/assets/common.js';
+    import { api, cop, usd, rate, date, sha256Hex } from '/assets/common.js';
     const $ = (id) => document.getElementById(id);
     const id = location.pathname.split('/').pop();
 
@@ -87,7 +87,7 @@
       $('subtitle').textContent = `Tu aporte a «${d.linkTitle}» ya está en la tesorería de ${d.foundation}.`;
       $('r-cop').textContent = cop(d.cop);
       $('r-usd').textContent = usd(d.usdc);
-      $('r-trm').textContent = `${cop(d.trm)}${d.trmDate ? ` (${d.trmDate})` : ''}`;
+      $('r-trm').textContent = rate(d.trm);
       $('r-method').textContent = `${d.method} (simulado)`;
       $('r-date').textContent = date(d.completedAt || d.createdAt);
       $('r-code').textContent = d.id;

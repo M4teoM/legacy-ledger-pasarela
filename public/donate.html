@@ -75,7 +75,7 @@
   </main>
 
   <script type="module">
-    import { api, cop, usd } from '/assets/common.js';
+    import { api, cop, usd, rate } from '/assets/common.js';
 
     const slug = location.pathname.split('/').pop();
     const $ = (id) => document.getElementById(id);
@@ -157,7 +157,7 @@
         if (seq !== quoteSeq) return;
         $('sum-usd').textContent = usd(q.usdc);
         const d = q.trmDate ? new Date(q.trmDate + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'long' }) : 'hoy';
-        $('sum-trm').textContent = `TRM oficial del ${d}: ${cop(q.trm).replace(/\s/g, ' ')} por dólar`;
+        $('sum-trm').textContent = `TRM oficial del ${d}: ${rate(q.trm)} por dólar`;
         $('submit').disabled = false;
       } catch (e) {
         if (seq === quoteSeq) $('error').textContent = e.message;

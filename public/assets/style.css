@@ -115,7 +115,7 @@ textarea { min-height: 80px; resize: vertical; }
 .hint { font-size: .85rem; color: var(--muted); margin-top: 6px; }
 .error { color: var(--bad); font-size: .9rem; margin-top: 8px; min-height: 1.2em; }
 
-.chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .chip {
   font: inherit;
   font-weight: 600;
@@ -124,6 +124,8 @@ textarea { min-height: 80px; resize: vertical; }
   border: 1px solid #cfc8b8;
   border-radius: 10px;
   min-height: 48px;
+  padding: 0 4px;
+  white-space: nowrap;
   cursor: pointer;
 }
 .chip:hover { background: var(--brand-tint); color: var(--ink); }
@@ -179,7 +181,7 @@ textarea { min-height: 80px; resize: vertical; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 16px 0; font-size: .95rem; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; text-align: right; font-weight: 600; }
-.code-big { font-family: var(--mono); font-size: 1.1rem; letter-spacing: .04em; }
+.code-big { font-family: var(--mono); font-size: 1rem; letter-spacing: .02em; white-space: nowrap; }
 
 details { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 16px; }
 summary { cursor: pointer; font-weight: 600; color: var(--brand); }
@@ -210,3 +212,5 @@ td.num, th.num { text-align: right; }
 .hidden { display: none !important; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .legend { font-weight: 600; font-size: .95rem; margin: 20px 0 6px; padding: 0; }
+td .mono { white-space: nowrap; }
+td.date { white-space: nowrap; color: var(--ink-soft); }
