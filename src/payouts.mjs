@@ -15,6 +15,7 @@ import {
   lineOf,
   lineRef,
   payAction,
+  paymentEvents,
   paymentRef,
   propose,
   receiptRef,
@@ -104,6 +105,17 @@ export async function availableByDonation(state, projectHash) {
   return out;
 }
 
+/**
+ * An invoice backs a single payment: the contract rejects a reused receipt_hash,
+ * so it is checked up front instead of failing after the budget is approved.
+ */
+async function invoiceUsed(state, invoice) {
+  const first = hashHex(receiptRef(invoice, 1));
+  if (payouts.all().some((x) => x.status !== 'failed' && x.parts[0]?.receiptHash === first)) return true;
+  const events = await paymentEvents(state.treasuryId, state.deployLedger).catch(() => []);
+  return events.some((e) => e.receiptHash === first);
+}
+
 // Proposals are signed by the same two admins: one payout at a time.
 let chain = Promise.resolve();
 
@@ -122,6 +134,12 @@ export async function startPayout(input, { state }) {
   if (!link) throw Object.assign(new Error('Campaña no encontrada'), { status: 404 });
   const err = validatePayout(p);
   if (err) throw Object.assign(new Error(err), { status: 400 });
+  if (await invoiceUsed(state, p.invoice)) {
+    throw Object.assign(
+      new Error(`La factura ${p.invoice} ya respalda otro pago. El contrato de Truway no deja usar un soporte dos veces: usa otro número de factura.`),
+      { status: 409 },
+    );
+  }
 
   const quote = await payoutQuote(p.cop);
   const needed = usdcStroops(quote.usdc);
@@ -275,7 +293,11 @@ export function publicPayout(p, { withPersonal = true } = {}) {
     toName: p.toName || null,
     status: p.status,
     step: p.step,
-    error: p.status === 'failed' ? 'No se pudo completar el pago. Los fondos siguen en la tesorería.' : null,
+    error: p.status !== 'failed'
+      ? null
+      : p.parts.some((part) => part.txs.payApproval)
+        ? 'El pago quedó incompleto: una parte salió de la tesorería y el resto sigue en ella. Cada parte pagada aparece en Pagos de la fundación.'
+        : 'No se pudo completar el pago. Los fondos siguen en la tesorería.',
     parts: p.parts.map((part) => ({
       source: part.source,
       usdc: part.usdc,
