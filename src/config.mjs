@@ -10,7 +10,8 @@ export const DATA_DIR = process.env.DATA_DIR || resolve(root, 'data');
 export const STATE_FILE = resolve(DATA_DIR, 'state.json');
 export const DB_FILE = resolve(DATA_DIR, 'db.json');
 export const PORT = Number(process.env.PORT || 3000);
-export const PUBLIC_URL = process.env.PUBLIC_URL || `http://localhost:${PORT}`;
+// Render sets RENDER_EXTERNAL_URL; elsewhere set PUBLIC_URL so QR codes point to the right host.
+export const PUBLIC_URL = process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`;
 
 export const NETWORK = {
   passphrase: Networks.TESTNET,

@@ -2,7 +2,8 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import QRCode from 'qrcode';
-import { PORT, PUBLIC_URL, ROOT, MIN_COP, MAX_COP, USDC_SAC, requireState } from './config.mjs';
+import { PORT, PUBLIC_URL, ROOT, MIN_COP, MAX_COP, USDC_SAC } from './config.mjs';
+import { bootState } from './bootstrap.mjs';
 import { donations, links } from './db.mjs';
 import { publicDonation, quote, settleFees, startDonation, sourceRef, validateAmount } from './donations.mjs';
 import { ANCHOR, CARD_GATEWAY_REFERENCE, costTable, gatewayCosts, xlmPriceCop } from './costs.mjs';
@@ -18,7 +19,7 @@ import {
 } from './stellar.mjs';
 import { getTrm } from './trm.mjs';
 
-const state = requireState();
+const state = await bootState();
 setViewSource(state.platform.publicKey);
 
 const PUBLIC_DIR = join(ROOT, 'public');
@@ -62,6 +63,22 @@ async function serveFile(res, file) {
 
 const linkUrl = (slug) => `${PUBLIC_URL}/d/${slug}`;
 
+// A public demo spends a shared testnet float: cap writes per visitor.
+const LIMITS = { donation: { max: 6, windowMs: 10 * 60 * 1000 }, link: { max: 10, windowMs: 60 * 60 * 1000 } };
+const hits = new Map();
+function rateLimit(req, kind) {
+  const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress;
+  const { max, windowMs } = LIMITS[kind];
+  const key = `${kind}:${ip}`;
+  const now = Date.now();
+  const recent = (hits.get(key) || []).filter((t) => now - t < windowMs);
+  if (recent.length >= max) {
+    throw Object.assign(new Error('Demasiadas solicitudes seguidas. Intenta de nuevo en unos minutos.'), { status: 429 });
+  }
+  recent.push(now);
+  hits.set(key, recent);
+}
+
 // On-chain reads are cached briefly so a busy demo does not hammer the RPC.
 let chainCache = { at: 0, data: null };
 async function chainSnapshot(force = false) {
@@ -93,6 +110,8 @@ const routes = [
   ['GET', /^\/$/, () => ({ file: 'index.html' })],
   ['GET', /^\/d\/([a-z0-9-]+)$/, () => ({ file: 'donate.html' })],
   ['GET', /^\/r\/(LL-[A-Z0-9-]+)$/, () => ({ file: 'receipt.html' })],
+
+  ['GET', /^\/api\/health$/, async () => ({ ok: true, treasuryId: state.treasuryId })],
 
   ['GET', /^\/api\/config$/, async () => {
     const trm = await getTrm();
@@ -151,6 +170,7 @@ const routes = [
   }],
 
   ['POST', /^\/api\/links$/, async (req) => {
+    rateLimit(req, 'link');
     const body = await readJson(req);
     const l = createLink(body);
     return { ...l, url: linkUrl(l.slug) };
@@ -177,6 +197,7 @@ const routes = [
   }],
 
   ['POST', /^\/api\/donations$/, async (req) => {
+    rateLimit(req, 'donation');
     const body = await readJson(req);
     const d = await startDonation(
       { slug: body.slug, cop: Number(body.cop), method: body.method, displayName: body.displayName },
