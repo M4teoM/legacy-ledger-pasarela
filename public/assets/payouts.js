@@ -76,7 +76,11 @@ function follow(id) {
       const p = await api(`/api/payouts/${id}`);
       renderSteps(p.step, p.status);
       if (p.status === 'done') {
-        $('p-result').innerHTML = `<p class="verified" style="margin-top:12px">✓ ${esc(p.supplier)} recibe ${esc(cop(p.cop))} (simulado)</p>${txLinks(p)}`;
+        const c = p.cost;
+        const costLine = c?.totalCop != null
+          ? `<p class="hint">Costo de este pago: ${esc(cop(c.totalCop))} (${esc(c.totalPct.toLocaleString('es-CO'))} %)${c.anchorFeeCop != null ? `: comisión de VANK ${esc(cop(c.anchorFeeCop))}` : ''}${c.networkFeeCop != null ? ` + red Stellar ${esc(cop(c.networkFeeCop))} por ${c.networkTxs} transacciones` : ''}.</p>`
+          : '';
+        $('p-result').innerHTML = `<p class="verified" style="margin-top:12px">✓ ${esc(p.supplier)} recibe ${esc(cop(p.cop))} (simulado)</p>${costLine}${txLinks(p)}`;
         $('pay-form').reset();
         $('p-account').value = '5195';
         $('p-usd').textContent = '—';
@@ -111,7 +115,7 @@ async function loadPayouts() {
       ? payments.map((p) => `<tr>
           <td class="date">${esc(dateShort(p.closedAt))}</td>
           <td>${esc(p.supplier || 'Pago a un proveedor')}<br><small>${esc(p.concept || p.projectTitle)}${p.invoice ? ` · Factura ${esc(p.invoice)}` : ''} · PUC ${esc(p.account)}</small></td>
-          <td class="num">${p.cop ? `<strong>${esc(cop(p.cop))}</strong><br><small>${esc(usd(p.amount))}</small>` : `<strong>${esc(usd(p.amount))}</strong>`}</td>
+          <td class="num">${p.cop ? `<strong>${esc(cop(p.cop))}</strong><br><small>${esc(usd(p.amount))}</small>` : `<strong>${esc(usd(p.amount))}</strong>`}${p.costCop != null ? `<br><small title="Comisión de VANK por el pago Bre-B${p.networkFeeCop != null ? ` y costo de la red Stellar (${cop(p.networkFeeCop)})` : ''}">costó ${esc(cop(p.costCop))}</small>` : ''}</td>
           <td><a href="${esc(p.txUrl)}" target="_blank" rel="noopener" class="mono">${esc(short(p.txHash, 4))} ↗</a></td>
         </tr>`).join('')
       : '<tr><td colspan="4" class="empty">Todavía no hay pagos. Paga a un proveedor con las donaciones de una campaña.</td></tr>';
