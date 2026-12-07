@@ -61,13 +61,50 @@
           <div class="links" id="links"><p class="empty">Aún no hay enlaces.</p></div>
         </div>
 
-        <div class="card">
-          <h3>Retirar a cuenta bancaria</h3>
-          <p class="muted" style="font-size:.92rem">En producción la fundación cambiaría sus USDC a pesos con <a href="https://vank.co/en/anchor-stellar" target="_blank" rel="noopener">VANK</a> (anchor colombiano en Stellar, SEP-24) y los recibiría al instante en su llave Bre-B. En esta demo no está conectado.</p>
-          <button type="button" class="btn-ghost btn-block" disabled>Retirar (no disponible en la demo)</button>
-        </div>
+        <form class="card" id="pay-form" novalidate>
+          <h2>Pagar a un proveedor en pesos</h2>
+          <p class="muted" style="font-size:.92rem">Las donaciones salen de la tesorería con la factura como soporte y la aprobación de los dos admins. <a href="https://vank.co/en/anchor-stellar" target="_blank" rel="noopener">VANK</a> recibe los dólares digitales y le paga al proveedor en pesos por Bre-B.</p>
+          <label for="p-link">Campaña</label>
+          <select id="p-link" required></select>
+          <label for="p-supplier">Proveedor</label>
+          <input id="p-supplier" required maxlength="80" placeholder="Distribuidora El Cerro SAS">
+          <div class="grid grid-2" style="gap:0 12px">
+            <div><label for="p-taxid">NIT o cédula</label><input id="p-taxid" required maxlength="14" inputmode="numeric" placeholder="900123456-7"></div>
+            <div><label for="p-breb">Llave Bre-B</label><input id="p-breb" required maxlength="60" placeholder="@distelcerro"></div>
+            <div><label for="p-invoice">Factura</label><input id="p-invoice" required maxlength="40" placeholder="FE-1024"></div>
+            <div><label for="p-account">Cuenta PUC</label><input id="p-account" required maxlength="10" inputmode="numeric" value="5195"></div>
+          </div>
+          <label for="p-concept">Concepto</label>
+          <input id="p-concept" maxlength="140" placeholder="Mercados para 30 familias">
+          <label for="p-cop">El proveedor recibe</label>
+          <div class="money-input"><span aria-hidden="true">$</span><input id="p-cop" required inputmode="numeric" placeholder="300.000"></div>
+          <div class="summary" id="p-summary" aria-live="polite">
+            <div class="row"><span>Sale de la tesorería</span><strong id="p-usd">—</strong></div>
+            <div class="row"><small id="p-rate">Cotización en vivo de VANK</small></div>
+            <div class="row"><small id="p-available"></small></div>
+          </div>
+          <button type="submit" class="btn-block" id="p-submit" disabled>Proponer y aprobar el pago</button>
+          <div class="error" id="p-error" role="alert"></div>
+          <ol class="steps hidden" id="p-steps" aria-live="polite"></ol>
+          <div id="p-result"></div>
+          <p class="hint">Simulado: el pago en pesos por Bre-B. Real en testnet: el presupuesto, la propuesta, la aprobación y la salida de USDC de la tesorería Truway.</p>
+        </form>
       </section>
     </div>
+
+    <section class="card" style="margin-top:16px" aria-labelledby="payouts-title">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
+        <h2 id="payouts-title">Pagos de la fundación</h2>
+        <small>Leídos de Stellar (eventos <code>payment_executed</code>)</small>
+      </div>
+      <p class="hint" id="governance">Cargando quién gobierna la tesorería…</p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Fecha</th><th>Proveedor</th><th class="num">Monto</th><th>Registro</th></tr></thead>
+          <tbody id="payouts"><tr><td colspan="4" class="empty">Cargando…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
     <section class="card" style="margin-top:16px" aria-labelledby="costs-title">
       <h2 id="costs-title">Cuánto cuesta recibir una donación</h2>
       <p class="muted" style="font-size:.92rem" id="costs-intro">Cargando…</p>
@@ -83,6 +120,7 @@
     <p class="foot">Registro con <a href="https://truway.gitbook.io/docs" target="_blank" rel="noopener">Truway</a> (contrato budget-treasury, estándar proof-of-spend/1) · Hackathon Legacy Ledger</p>
   </main>
 
+  <script type="module" src="/assets/payouts.js"></script>
   <script type="module">
     import { api, cop, usd, dateShort, esc, short } from '/assets/common.js';
     const $ = (id) => document.getElementById(id);
