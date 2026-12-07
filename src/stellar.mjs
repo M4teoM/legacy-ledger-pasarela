@@ -121,7 +121,7 @@ export async function buyUsdc(keypair, usdc) {
   return { hash, xlmQuoted: quote.xlm, sendMax };
 }
 
-async function sendSoroban(keypair, op) {
+export async function sendSoroban(keypair, op) {
   const account = await soroban.getAccount(keypair.publicKey());
   const tx = new TransactionBuilder(account, {
     fee: String(Number(BASE_FEE) * 100),
@@ -176,7 +176,7 @@ export async function fundTreasury(keypair, treasuryId, projectHash, sourceHash,
   return { hash: res.hash, ledger: res.ledger, funds: scValToNative(res.returnValue) };
 }
 
-async function simulateView(contractId, method, args = []) {
+export async function simulateView(contractId, method, args = []) {
   // Any funded account works as the simulation source; the platform account is used.
   const source = process.env.__VIEW_SOURCE;
   const account = await soroban.getAccount(source);
