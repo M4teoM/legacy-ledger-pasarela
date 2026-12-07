@@ -63,11 +63,23 @@
 
         <div class="card">
           <h3>Retirar a cuenta bancaria</h3>
-          <p class="muted" style="font-size:.92rem">En producción la fundación cambiaría USDC a pesos con un anchor regulado (SEP-24) y los recibiría en su cuenta. En esta demo no está conectado.</p>
+          <p class="muted" style="font-size:.92rem">En producción la fundación cambiaría sus USDC a pesos con <a href="https://vank.co/en/anchor-stellar" target="_blank" rel="noopener">VANK</a> (anchor colombiano en Stellar, SEP-24) y los recibiría al instante en su llave Bre-B. En esta demo no está conectado.</p>
           <button type="button" class="btn-ghost btn-block" disabled>Retirar (no disponible en la demo)</button>
         </div>
       </section>
     </div>
+    <section class="card" style="margin-top:16px" aria-labelledby="costs-title">
+      <h2 id="costs-title">Cuánto cuesta recibir una donación</h2>
+      <p class="muted" style="font-size:.92rem" id="costs-intro">Cargando…</p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Donación</th><th class="num">Esta pasarela<br><small>PSE con VANK + Stellar</small></th><th class="num">Pasarela por porcentaje<br><small>Wompi, según el medio</small></th></tr></thead>
+          <tbody id="costs-table"></tbody>
+        </table>
+      </div>
+      <p class="hint" id="costs-notes"></p>
+    </section>
+
     <p class="foot">Registro con <a href="https://truway.gitbook.io/docs" target="_blank" rel="noopener">Truway</a> (contrato budget-treasury, estándar proof-of-spend/1) · Hackathon Legacy Ledger</p>
   </main>
 
@@ -93,9 +105,28 @@
               <td><a href="${esc(d.txUrl)}" target="_blank" rel="noopener" class="mono">${esc(short(d.txHash, 4))} ↗</a></td>
             </tr>`).join('')
           : '<tr><td colspan="4" class="empty">Todavía no hay donaciones. Abre uno de tus enlaces y haz la primera.</td></tr>';
+        renderCosts(f.costs);
       } catch (e) {
         $('donations').innerHTML = `<tr><td colspan="4" class="empty">No se pudo leer la red: ${esc(e.message)}</td></tr>`;
       }
+    }
+
+    function renderCosts(c) {
+      const pct = (n) => `${n.toLocaleString('es-CO', { maximumFractionDigits: 2 })} %`;
+      $('costs-intro').textContent = c.donations
+        ? `La red Stellar cobró ${cop(c.feesCop)} por ${c.donations} ${c.donations === 1 ? 'donación' : 'donaciones'} (${cop(c.avgFeeCop)} en promedio, ${pct(c.feesPct)} de lo donado), y no depende del monto. El cobro en pesos es el costo que importa: con VANK es fijo; con una pasarela de pagos es un porcentaje.`
+        : 'La red Stellar cobra unos pocos pesos por donación, sin importar el monto. El cobro en pesos es el costo que importa: con VANK es fijo; con una pasarela de pagos es un porcentaje.';
+      $('costs-table').innerHTML = c.table.map((r) => {
+        const g = r.gateway.map((x) => x.cop);
+        const lo = Math.min(...g), hi = Math.max(...g);
+        const verdict = r.ours < lo ? ' · más barata' : r.ours > hi ? ' · más cara' : ' · en el rango';
+        return `<tr>
+          <td>${esc(cop(r.cop))}</td>
+          <td class="num"><strong>${esc(cop(r.ours))}</strong><br><small>${esc(pct(r.oursPct))}${verdict}</small></td>
+          <td class="num">${esc(cop(lo))} a ${esc(cop(hi))}<br><small>${esc(pct((lo / r.cop) * 100))} a ${esc(pct((hi / r.cop) * 100))}</small></td>
+        </tr>`;
+      }).join('');
+      $('costs-notes').innerHTML = `Esta pasarela: tarifa fija de PSE de ${esc(cop(c.depositFeeCop))} según la <a href="${esc(c.anchor.url)}" target="_blank" rel="noopener">guía de VANK</a>${c.spreadPct != null ? `, más la diferencia de su tasa en vivo con la TRM (${esc(pct(c.spreadPct))})` : ''}, más unos ${esc(cop(c.networkFeeCop || 0))} de red. Pasarela por porcentaje: 1,5 % (Nequi o Bancolombia) a 2,69 % (PSE de otros bancos) + IVA, <a href="${esc(c.gatewaySource)}" target="_blank" rel="noopener">tarifas de Wompi publicadas por Nequi</a>; con ella el dinero se queda en pesos y no hay registro público.`;
     }
 
     async function loadLinks() {
