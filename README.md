@@ -133,7 +133,7 @@ npm run setup     # crea las cuentas de testnet y despliega la tesorería de la 
 npm start         # http://localhost:3000
 ```
 
-1. Abre http://localhost:3000. Es el panel de la fundación. Arriba, **"✓ Listo para la demo"** revisa contra los servicios reales la red, el XLM de la pasarela, la liquidez del DEX, el inventario de USDC, la TRM, VANK en los dos sentidos y las llaves de los admins, y dice qué corregir si algo falla.
+1. Abre http://localhost:3000. Es el panel de la fundación. Arriba, **"✓ Listo para la demo"** revisa contra los servicios reales la red, el XLM de la pasarela, la liquidez del DEX, el inventario de USDC, la TRM, VANK en los dos sentidos y las llaves de los admins, y dice qué corregir si algo falla. Separa lo que rompe la demo (red, XLM, liquidez) de los avisos, que solo quitan un respaldo o un paso opcional. Al arrancar, si la pasarela no tiene USDC, compra un inventario de 20 USDC (`FLOAT_USDC` cambia la cantidad; `0` lo desactiva) para que una donación pase aunque el DEX se quede sin liquidez.
 2. Crea un enlace de pago (por ejemplo "Mercados para 30 familias", meta $2.000.000) y pulsa **Abrir**.
 3. Elige un monto, un medio de pago y pulsa **Donar**. Aparece la pantalla simulada de PSE, Nequi o tarjeta; al aprobar, en unos 10 segundos llegas al comprobante con "✓ Verificado en Stellar". Desde ahí se comparte por WhatsApp o se guarda en PDF.
 4. Pulsa **Ver el registro público**. En Stellar Expert verás la llamada `fund(...)` al contrato de la fundación con el monto. Los eventos `project_funded` aparecen en la pestaña **Events** del contrato (el botón "Tesorería en Stellar" del panel abre directamente esa pestaña).
