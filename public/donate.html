@@ -78,6 +78,7 @@
 
   <script type="module">
     import { api, cop, usd, rate } from '/assets/common.js';
+    import { checkout } from '/assets/checkout.js';
 
     const slug = location.pathname.split('/').pop();
     const $ = (id) => document.getElementById(id);
@@ -174,7 +175,12 @@
     $('donate-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!selected) return;
+      const method = document.querySelector('input[name=method]:checked').value;
       $('submit').disabled = true;
+      if (!(await checkout({ method, amount: selected, foundation: link.foundation }))) {
+        $('submit').disabled = false;
+        return;
+      }
       $('submit').textContent = 'Un momento…';
       try {
         const d = await api('/api/donations', {
@@ -182,7 +188,7 @@
           body: JSON.stringify({
             slug,
             cop: selected,
-            method: document.querySelector('input[name=method]:checked').value,
+            method,
             displayName: $('name').value,
           }),
         });
