@@ -1,4 +1,4 @@
-# Guion de demo (3 minutos)
+# Guion de demo (3 a 4 minutos)
 
 **Antes de empezar:** `npm start` corriendo, el panel abierto en http://localhost:3000 y un enlace ya creado. Si vas a escanear el QR con el celular, arranca con `PUBLIC_URL=http://<tu-IP>:3000 npm start`.
 
@@ -14,7 +14,7 @@
 ## 3. Alguien dona (60 s)
 
 - Abre el enlace (o escanea el QR con el celular).
-- Elige $50.000 y señala el resumen: "La fundación recibe US$14,19, con la TRM oficial de hoy, leída en vivo."
+- Elige $100.000 y señala el resumen: "La fundación recibe US$28,30. La tasa es la cotización en vivo de VANK, un anchor colombiano que recibe pesos por PSE, y al lado está la TRM oficial: hoy difieren 0,29 %. La red cuesta unos $40 y la paga la pasarela."
 - Elige Nequi y pulsa Donar. Mientras avanzan los tres pasos: "El pago en pesos es simulado; la conversión y el registro son reales en Stellar testnet."
 
 ## 4. El comprobante (40 s)
@@ -24,14 +24,15 @@
 - En el panel, "Tesorería en Stellar" abre la pestaña Events del contrato: ahí está cada `project_funded`.
 - Abre "Detalles técnicos": "En la cadena solo hay hashes. Ni nombre ni datos de la persona."
 
-## 5. De vuelta en la fundación (20 s)
+## 5. De vuelta en la fundación (40 s)
 
 - Recarga el panel: la donación aparece leída de Stellar y el saldo subió, en pesos y en USDC.
 - "La tesorería es de la fundación, con sus dos admins. La pasarela solo puede depositar: no puede mover los fondos."
+- Baja a "Cuánto cuesta recibir una donación": "Lo caro no es la red, que cuesta unos $40 por donación. Lo caro es pasar de pesos a la red. Con VANK el PSE tiene una tarifa fija; con una pasarela de pagos es un porcentaje. A partir de unos $100.000, la nuestra sale más barata, y con $500.000 cuesta la quinta parte. Y el mismo proveedor le paga a la fundación en pesos por Bre-B."
 
 ## 6. Cierre (10 s)
 
-"Real: tesorería Truway propia, compra de USDC en el DEX, `fund()` y verificación. Simulado: el cobro en pesos y el retiro a banco, que en producción haría un anchor SEP-24."
+"Real: tesorería Truway propia, cotización en vivo de VANK, compra de USDC en el DEX, `fund()`, costo de red medido y verificación. Simulado: el cobro por PSE y el retiro por Bre-B, que en producción haría VANK."
 
 ## Si algo falla en vivo
 
