@@ -51,12 +51,13 @@
         <div class="summary" id="summary" aria-live="polite">
           <div class="row"><span>Donas</span><strong id="sum-cop">—</strong></div>
           <div class="row"><span>La fundación recibe</span><strong id="sum-usd">—</strong></div>
-          <div class="row"><small id="sum-trm">Convertido con la TRM oficial del día</small></div>
+          <div class="row"><small id="sum-trm">Convertido con la tasa del día</small></div>
+          <div class="row"><small id="sum-fee"></small></div>
         </div>
 
         <button class="btn-block" id="submit" type="submit" disabled>Donar</button>
         <div class="error" id="error" role="alert"></div>
-        <p class="hint" style="text-align:center">Sin comisiones. Recibes un comprobante que cualquiera puede verificar.</p>
+        <p class="hint" style="text-align:center">Recibes un comprobante que cualquiera puede verificar.</p>
       </form>
     </section>
 
@@ -69,7 +70,8 @@
 
     <details class="card" style="border-top:1px solid var(--line)">
       <summary>¿Cómo funciona?</summary>
-      <p style="margin-top:12px">Pagas en pesos como en cualquier tienda en línea. Convertimos tu aporte a dólares digitales (USDC) con la tasa de cambio oficial del día (TRM, certificada por la Superintendencia Financiera) y lo depositamos en la tesorería de la fundación en la red Stellar.</p>
+      <p style="margin-top:12px">Pagas en pesos como en cualquier tienda en línea. Tu aporte se convierte a dólares digitales (USDC) con la tasa en vivo de VANK, un proveedor colombiano que recibe pagos por PSE, y se deposita en la tesorería de la fundación en la red Stellar. Te mostramos también la TRM oficial para que compares.</p>
+      <p>Mover el dinero por Stellar cuesta unos pocos pesos por donación, sin importar el monto.</p>
       <p>Cada donación queda registrada con Truway, un sistema de rendición de cuentas: la fundación no puede borrarla ni cambiarla, y cualquiera puede revisar cuánto recibió. Tus datos personales nunca se publican.</p>
     </details>
   </main>
@@ -157,7 +159,12 @@
         if (seq !== quoteSeq) return;
         $('sum-usd').textContent = usd(q.usdc);
         const d = q.trmDate ? new Date(q.trmDate + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'long' }) : 'hoy';
-        $('sum-trm').textContent = `TRM oficial del ${d}: ${rate(q.trm)} por dólar`;
+        $('sum-trm').textContent = q.rateSource === 'TRM'
+          ? `TRM oficial del ${d}: ${rate(q.trm)} por dólar`
+          : `Tasa en vivo de ${q.rateSource} por PSE: ${rate(q.rate)} por dólar (${q.spreadPct.toLocaleString('es-CO')} % sobre la TRM oficial)`;
+        $('sum-fee').textContent = q.networkFeeCop
+          ? `Costo de la red: unos ${cop(q.networkFeeCop)}, lo paga la pasarela. Sin comisión por donar.`
+          : 'Sin comisión por donar.';
         $('submit').disabled = false;
       } catch (e) {
         if (seq === quoteSeq) $('error').textContent = e.message;
