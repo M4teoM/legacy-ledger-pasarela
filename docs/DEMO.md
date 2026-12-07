@@ -45,6 +45,8 @@
 ## Si algo falla en vivo
 
 - Si una donación falla por liquidez del DEX, reintenta con otro monto.
+- Antes de presentar, abre "✓ Listo para la demo" en el panel: dice qué falta (XLM, inventario de USDC, VANK, llaves de los admins).
+- Para pagar a un proveedor en la copia pública, Render necesita `FOUNDATION_ADMIN_SECRETS` y `PAYOUT_PIN` en sus variables de entorno. Sin ellas, haz ese paso en local.
 - Si se acaba el XLM de la pasarela: `npm run topup` en local. En Render basta con reiniciar el servicio: arranca con una cuenta nueva de Friendbot.
 - Si la demo pública no responde, usa la local con `npm start`. Las dos registran en la misma tesorería.
 - Como respaldo, la donación `LL-2VU2-QJPR-LUXX` del README tiene sus enlaces a Stellar Expert.
