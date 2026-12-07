@@ -24,7 +24,7 @@ async function load() {
   $('usage-list').innerHTML = u.payments.map((p) => `<li style="border-top:1px solid var(--line);padding:12px 0">
       <strong>${esc(p.supplier || 'Pago a un proveedor')}</strong>${p.concept ? ` · ${esc(p.concept)}` : ''}<br>
       <small>${p.cop ? `${esc(cop(p.cop))} en pesos · ` : ''}${esc(usd(p.amount))} de tu donación · ${esc(date(p.closedAt))}${p.invoice ? ` · Factura ${esc(p.invoice)}` : ''}</small><br>
-      <a href="${esc(p.txUrl)}" target="_blank" rel="noopener" class="hint">Ver el pago en Stellar ↗</a>
+      <a href="${esc(p.txUrl)}" target="_blank" rel="noopener" class="hint">Ver el pago en el registro público ↗</a>
     </li>`).join('');
 }
 
