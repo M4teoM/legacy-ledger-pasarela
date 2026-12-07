@@ -6,6 +6,7 @@
     "setup": "node scripts/setup.mjs",
     "start": "node src/server.mjs",
     "donate": "node scripts/donate.mjs",
+    "payout": "node scripts/payout.mjs",
     "test": "node --test test/*.test.mjs",
     "topup": "node scripts/topup.mjs"
   },
