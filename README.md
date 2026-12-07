@@ -23,6 +23,7 @@ Corre en el plan gratis de Render a partir de este repo ([`render.yaml`](render.
 | Tres pasos de progreso y un comprobante con código `LL-XXXX-XXXX-XXXX` | Enlaces de pago con QR para WhatsApp o impresión |
 | "✓ Verificado en Stellar": su navegador compara el hash de su código con el evento en la red | El enlace a su contrato de tesorería en Stellar Expert |
 | Lo que costó su donación en la red (unos $34) | Cuánto cuesta recibir cada donación, comparado con una pasarela de pagos |
+| "Así se usó tu donación": a qué proveedor se pagó, cuánto en pesos y con qué factura | Un formulario para pagar a un proveedor en pesos con las donaciones de una campaña, aprobado por sus dos admins |
 
 Quien dona nunca ve llaves, XLM, la palabra wallet ni pasos de firma. Las palabras USDC y Stellar solo aparecen en "¿Cómo funciona?" y en los detalles técnicos del comprobante.
 
@@ -50,12 +51,39 @@ Comprobante    ◄── código LL-…, enlaces a las transacciones  ◄──�
 
 La tesorería es **de la fundación**: un contrato `budget-treasury` v0.4.0 propio, desplegado desde el WASM que Truway ya instaló en testnet (`183dd156…262ca`) y con dos admins de la fundación. La pasarela no es miembro de la tesorería: puede depositar, pero no puede mover ni gastar los fondos.
 
+## Cómo la fundación usa las donaciones: pagos a proveedores en pesos
+
+La fundación no retira las donaciones a ciegas: le paga a un proveedor (el mercado, el vivero, la ferretería) con las donaciones de una campaña, en pesos y con la factura como soporte. El pago usa las reglas del contrato `budget-treasury` de Truway, así que nadie puede gastar solo.
+
+```
+Fundación (panel)                    Pasarela (servidor)                          Stellar testnet
+─────────────────                    ───────────────────                          ───────────────
+Paga $50.000 a un proveedor  ──►  cotiza con VANK (SEP-38, USDC → COP por Bre-B)
+                                  reparte el pago entre las donaciones de la campaña
+                                  admin 1: propose(SetBudget)   admin 2: approve  ──►  budget_set
+                                  admin 1: propose(Pay)         admin 2: approve  ──►  payment_executed
+                                                                                       USDC → cuenta de VANK
+                                  [SIMULADO] VANK paga $50.000 a la llave Bre-B
+Donante (comprobante)        ◄──  "Así se usó tu donación"  ◄──────────────────────  lectura del evento
+```
+
+1. **Cotización de salida.** VANK cotiza en vivo cuántos USDC necesita para entregar esos pesos por Bre-B, con su comisión incluida (`GET /price` con `buy_asset=iso4217:COP` y `buy_delivery_method=breb`). Los USDC se redondean hacia arriba al centavo, para que el proveedor reciba al menos lo facturado. Si VANK no responde, se estima con la TRM.
+2. **De qué donaciones sale.** En la tesorería, cada donación es una fuente (`source`) con sus propios fondos para el proyecto (`funds(project, source)`). El pago se reparte entre las donaciones de la campaña que todavía tienen saldo, de la más antigua a la más reciente.
+3. **Presupuesto.** Por cada donación, el admin 1 propone una línea `SetBudget` (plan de cuentas `CO_PUC`, la cuenta que indique la fundación, en `USDC`) y el admin 2 la aprueba.
+4. **Pago.** El admin 1 propone `Pay` con el destino (la cuenta de VANK), el monto, `receipt_hash` = SHA-256 de `pasarela:factura:<número>:parte:<n>` y `reference` = SHA-256 del identificador del pago. El admin 2 lo aprueba y el contrato mueve el USDC.
+
+El contrato hace cumplir las reglas: quien aprueba no puede ser quien propone, todo pago lleva un soporte que no se puede reutilizar, y un pago nunca supera lo que tiene la donación ni su presupuesto. El NIT y la llave Bre-B del proveedor no salen del servidor.
+
+El comprobante del donante lee los eventos `payment_executed` cuyo `source` es su donación y muestra cuánto de su aporte ya se usó, en qué y con qué factura.
+
 ## Qué es real y qué es simulado
 
 | Real, en Stellar testnet | Simulado |
 |---|---|
 | Despliegue de la tesorería Truway de la fundación | El cobro en pesos (PSE, Nequi o tarjeta): no se mueve dinero real |
-| Compra de USDC en el DEX (path payment XLM → USDC) | El retiro a cuenta bancaria de la fundación (botón deshabilitado) |
+| Compra de USDC en el DEX (path payment XLM → USDC) | El pago en pesos al proveedor por Bre-B (lo haría VANK) |
+| Presupuesto y pago a proveedores en la tesorería Truway (`SetBudget`, `Pay`, dos admins) y sus eventos `budget_set` y `payment_executed` | La cuenta de VANK que recibe el USDC: es una cuenta de testnet creada por la pasarela |
+| Cotización de salida de VANK (USDC → COP por Bre-B, SEP-38, solo lectura) | |
 | `fund()` en la tesorería y el evento `project_funded` | Los XLM de la pasarela salen de Friendbot (testnet) |
 | Lectura de donaciones y saldo desde la red | El depósito por PSE a través de VANK: su sandbox de testnet no respondió, así que no se ejecuta |
 | Costo de red de cada donación (`fee_charged` de sus dos transacciones) | |
@@ -105,11 +133,16 @@ npm start         # http://localhost:3000
 3. Elige un monto, un medio de pago y pulsa **Donar**. En unos 10 segundos llegas al comprobante con "✓ Verificado en Stellar".
 4. Pulsa **Ver el registro público**. En Stellar Expert verás la llamada `fund(...)` al contrato de la fundación con el monto. Los eventos `project_funded` aparecen en la pestaña **Events** del contrato (el botón "Tesorería en Stellar" del panel abre directamente esa pestaña).
 5. Vuelve al panel: la donación aparece leída de la red y el saldo de la tesorería subió.
+6. En **Pagar a un proveedor en pesos**, elige la campaña, llena proveedor, NIT, llave Bre-B, factura y monto. Verás cuántos USDC salen con la cotización de VANK. Pulsa **Proponer y aprobar el pago**: en unos 30 segundos pasan el presupuesto, la propuesta del admin 1 y la aprobación del admin 2, y el pago aparece en **Pagos de la fundación**, leído de la red.
+7. Abre otra vez el comprobante de la donación: en **Así se usó tu donación** aparece el pago al proveedor.
+
+Pagar a proveedores necesita las llaves de los dos admins, que solo existen en la instancia creada con `npm run setup`. Una copia pública arrancada sin estado muestra los pagos, pero no puede hacerlos.
 
 Otros comandos:
 
 ```bash
 npm run donate -- 80000   # donación de punta a punta desde la terminal
+npm run payout -- 30000   # pago de $30.000 a un proveedor con las donaciones de la primera campaña
 npm test                  # pruebas unitarias (montos, TRM, hashes, límites)
 npm run topup             # recarga ~10.000 XLM de testnet a la cuenta de la pasarela
 ```
@@ -132,6 +165,11 @@ Instancia de la demo, creada el 6 de diciembre de 2026:
   - compra de USDC: [`4dcc0664…`](https://stellar.expert/explorer/testnet/tx/4dcc0664cc3d9352f4c80e7b4146f49255ae11b4dff6573c12496fe9c1545585)
   - `fund()` y `project_funded`: [`7218cd1a…`](https://stellar.expert/explorer/testnet/tx/7218cd1ae3ecf79236c894f2ff4d365b7a39ad8b6f94964359f9d3c174d1bee1)
 
+Pago a un proveedor, en una instancia de desarrollo ([tesorería `CDYIRQTH…RWD7`](https://stellar.expert/explorer/testnet/contract/CDYIRQTHDYRCJ4YBAZRFFXOVKIIOUY64EXNVQD55FX66JOGCH25IRWD7?filter=events)): $30.000 a "Distribuidora El Cerro SAS" = 9,28 USDC con la cotización de VANK, desde la donación `LL-JSRN-2CXT-6HXR`:
+  - presupuesto propuesto y aprobado: [`63f8b1e7…`](https://stellar.expert/explorer/testnet/tx/63f8b1e7fc2d42dc4ae9f9a7783621931ddedfd08c6b6f145a78a4bc8103e84f) · [`443e2ab7…`](https://stellar.expert/explorer/testnet/tx/443e2ab79c0d24e281aa96e83302166d38cbbdbbf9e41e4a17897d629d453126)
+  - pago propuesto por el admin 1: [`c216ddff…`](https://stellar.expert/explorer/testnet/tx/c216ddff846d18340c4dd338ac5694883f1c42f539cf3c5026057cb04194ccd1)
+  - pago aprobado por el admin 2 y `payment_executed`: [`f80841af…`](https://stellar.expert/explorer/testnet/tx/f80841af6bc3b7548246e46f4bf5f5bcd1e19fe59f8bea10910394f3d8cbd687)
+
 ## Estructura
 
 ```
@@ -141,12 +179,16 @@ src/
   stellar.mjs     Stellar: path payment, despliegue, fund(), lectura de eventos
   trm.mjs         TRM oficial y conversión pesos → USDC
   links.mjs       enlaces de pago
+  spend.mjs       Truway: SetBudget, Pay, propose/approve y lectura de payment_executed
+  payouts.mjs     pago a proveedores: cotizar, repartir entre donaciones, presupuestar, pagar
+  offramp.mjs     salida a pesos: cotización de VANK por Bre-B y su cuenta de testnet
+  routes-spend.mjs API de pagos, miembros de la tesorería y uso de cada donación
   db.mjs          almacenamiento local en JSON (fuera de la cadena)
 public/
   index.html      panel de la fundación
   donate.html     página de donación
   receipt.html    comprobante verificable
-scripts/          setup, donación por terminal, recarga de XLM
+scripts/          setup, donación y pago por terminal, recarga de XLM
 test/             pruebas unitarias (node:test)
 ```
 
