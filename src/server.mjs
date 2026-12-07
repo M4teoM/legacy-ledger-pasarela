@@ -1,0 +1,216 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import QRCode from 'qrcode';
+import { PORT, PUBLIC_URL, ROOT, MIN_COP, MAX_COP, USDC_SAC, requireState } from './config.mjs';
+import { donations, links } from './db.mjs';
+import { publicDonation, quote, startDonation, sourceRef, validateAmount } from './donations.mjs';
+import { createLink } from './links.mjs';
+import {
+  accountUrl,
+  contractUrl,
+  fromStroops,
+  projectFundedEvents,
+  setViewSource,
+  treasuryBalance,
+  txUrl,
+} from './stellar.mjs';
+import { getTrm } from './trm.mjs';
+
+const state = requireState();
+setViewSource(state.platform.publicKey);
+
+const PUBLIC_DIR = join(ROOT, 'public');
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+};
+
+function send(res, status, body, type = 'application/json; charset=utf-8') {
+  res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' });
+  res.end(type.startsWith('application/json') ? JSON.stringify(body) : body);
+}
+
+async function readJson(req) {
+  let raw = '';
+  for await (const chunk of req) {
+    raw += chunk;
+    if (raw.length > 10_000) throw Object.assign(new Error('Solicitud muy grande'), { status: 413 });
+  }
+  try {
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    throw Object.assign(new Error('JSON inválido'), { status: 400 });
+  }
+}
+
+async function serveFile(res, file) {
+  const path = normalize(join(PUBLIC_DIR, file));
+  if (!path.startsWith(PUBLIC_DIR)) return send(res, 404, { error: 'No encontrado' });
+  try {
+    const body = await readFile(path);
+    res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' });
+    res.end(body);
+  } catch {
+    send(res, 404, { error: 'No encontrado' });
+  }
+}
+
+const linkUrl = (slug) => `${PUBLIC_URL}/d/${slug}`;
+
+// On-chain reads are cached briefly so a busy demo does not hammer the RPC.
+let chainCache = { at: 0, data: null };
+async function chainSnapshot(force = false) {
+  if (!force && chainCache.data && Date.now() - chainCache.at < 4000) return chainCache.data;
+  const [events, balance] = await Promise.all([
+    projectFundedEvents(state.treasuryId, state.deployLedger),
+    treasuryBalance(state.treasuryId),
+  ]);
+  chainCache = { at: Date.now(), data: { events, balance: fromStroops(balance) } };
+  return chainCache.data;
+}
+
+function raisedByProject(events) {
+  const out = {};
+  for (const e of events) out[e.project] = (out[e.project] || 0) + Number(e.amount);
+  return out;
+}
+
+const routes = [
+  ['GET', /^\/$/, () => ({ file: 'index.html' })],
+  ['GET', /^\/d\/([a-z0-9-]+)$/, () => ({ file: 'donate.html' })],
+  ['GET', /^\/r\/(LL-[A-Z0-9-]+)$/, () => ({ file: 'receipt.html' })],
+
+  ['GET', /^\/api\/config$/, async () => {
+    const trm = await getTrm();
+    return {
+      foundation: state.foundation.name,
+      treasuryId: state.treasuryId,
+      treasuryUrl: contractUrl(state.treasuryId),
+      deployTxUrl: txUrl(state.deployTx),
+      platformUrl: accountUrl(state.platform.publicKey),
+      admins: state.foundation.admins.map((a) => ({ publicKey: a.publicKey, url: accountUrl(a.publicKey) })),
+      token: USDC_SAC,
+      minCop: MIN_COP,
+      maxCop: MAX_COP,
+      trm,
+    };
+  }],
+
+  ['GET', /^\/api\/quote$/, async (_req, _m, url) => {
+    const cop = Number(url.searchParams.get('cop'));
+    const err = validateAmount(cop);
+    if (err) throw Object.assign(new Error(err), { status: 400 });
+    return quote(cop);
+  }],
+
+  ['GET', /^\/api\/links$/, async () => {
+    const { events } = await chainSnapshot().catch(() => ({ events: [] }));
+    const raised = raisedByProject(events);
+    return links.all().map((l) => ({
+      ...l,
+      url: linkUrl(l.slug),
+      raisedUsdc: (raised[l.projectHash] || 0).toFixed(2),
+      donations: events.filter((e) => e.project === l.projectHash).length,
+    }));
+  }],
+
+  ['POST', /^\/api\/links$/, async (req) => {
+    const body = await readJson(req);
+    const l = createLink(body);
+    return { ...l, url: linkUrl(l.slug) };
+  }],
+
+  ['GET', /^\/api\/links\/([a-z0-9-]+)$/, async (_req, m) => {
+    const l = links.get(m[1]);
+    if (!l) throw Object.assign(new Error('Enlace no encontrado'), { status: 404 });
+    const { events } = await chainSnapshot().catch(() => ({ events: [] }));
+    const mine = events.filter((e) => e.project === l.projectHash);
+    return {
+      ...l,
+      url: linkUrl(l.slug),
+      foundation: state.foundation.name,
+      raisedUsdc: mine.reduce((s, e) => s + Number(e.amount), 0).toFixed(2),
+      donations: mine.length,
+    };
+  }],
+
+  ['GET', /^\/api\/links\/([a-z0-9-]+)\/qr\.svg$/, async (_req, m) => {
+    if (!links.get(m[1])) throw Object.assign(new Error('Enlace no encontrado'), { status: 404 });
+    const svg = await QRCode.toString(linkUrl(m[1]), { type: 'svg', margin: 1, color: { dark: '#1f2a24', light: '#ffffff' } });
+    return { raw: svg, type: 'image/svg+xml' };
+  }],
+
+  ['POST', /^\/api\/donations$/, async (req) => {
+    const body = await readJson(req);
+    const d = await startDonation(
+      { slug: body.slug, cop: Number(body.cop), method: body.method, displayName: body.displayName },
+      { state },
+    );
+    return publicDonation(d);
+  }],
+
+  ['GET', /^\/api\/donations\/(LL-[A-Z0-9-]+)$/, async (_req, m) => {
+    const d = donations.get(m[1]);
+    if (!d) throw Object.assign(new Error('Comprobante no encontrado'), { status: 404 });
+    return { ...publicDonation(d), foundation: state.foundation.name, treasuryUrl: contractUrl(state.treasuryId) };
+  }],
+
+  // Independent check: read the event back from Stellar, not from our database.
+  ['GET', /^\/api\/donations\/(LL-[A-Z0-9-]+)\/onchain$/, async (_req, m) => {
+    const d = donations.get(m[1]);
+    if (!d) throw Object.assign(new Error('Comprobante no encontrado'), { status: 404 });
+    const { events } = await chainSnapshot(true);
+    const ev = events.find((e) => e.source === d.sourceHash);
+    return { found: Boolean(ev), event: ev || null, sourceRef: sourceRef(d.id), treasuryId: state.treasuryId };
+  }],
+
+  ['GET', /^\/api\/foundation$/, async () => {
+    const { events, balance } = await chainSnapshot();
+    const trm = await getTrm();
+    const byHash = Object.fromEntries(links.all().map((l) => [l.projectHash, l.title]));
+    return {
+      foundation: state.foundation.name,
+      treasuryId: state.treasuryId,
+      treasuryUrl: contractUrl(state.treasuryId),
+      balanceUsdc: balance,
+      balanceCop: Math.round(Number(balance) * trm.value),
+      trm,
+      donations: events
+        .slice()
+        .reverse()
+        .map((e) => ({ ...e, projectTitle: byHash[e.project] || 'Otro proyecto', txUrl: txUrl(e.txHash) })),
+    };
+  }],
+];
+
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url, PUBLIC_URL);
+  try {
+    if (req.method === 'GET' && url.pathname.startsWith('/assets/')) {
+      return await serveFile(res, url.pathname.slice(1));
+    }
+    for (const [method, re, handler] of routes) {
+      const m = url.pathname.match(re);
+      if (!m || req.method !== method) continue;
+      const out = await handler(req, m, url);
+      if (out?.file) return await serveFile(res, out.file);
+      if (out?.raw) return send(res, 200, out.raw, out.type);
+      return send(res, 200, out);
+    }
+    send(res, 404, { error: 'No encontrado' });
+  } catch (err) {
+    const status = err.status || 500;
+    if (status >= 500) console.error(err);
+    send(res, status, { error: status >= 500 ? 'Error interno, intenta de nuevo' : err.message });
+  }
+});
+
+server.listen(PORT, () => {
+  console.log(`Pasarela lista en ${PUBLIC_URL}`);
+  console.log(`  Panel de la fundación: ${PUBLIC_URL}/`);
+  console.log(`  Tesorería Truway: ${contractUrl(state.treasuryId)}`);
+});
