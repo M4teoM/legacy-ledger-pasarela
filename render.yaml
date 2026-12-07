@@ -1,0 +1,14 @@
+# Public demo on Render (free plan). No secrets needed: on startup the server
+# reads the published foundation from deployments/testnet.json and creates its
+# own testnet account with Friendbot.
+services:
+  - type: web
+    name: legacy-ledger-pasarela
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
