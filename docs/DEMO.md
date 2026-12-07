@@ -20,7 +20,8 @@
 ## 4. El comprobante (40 s)
 
 - "✓ Verificado en Stellar": "Esto no lo dice nuestra base de datos. El navegador calcula el hash del código del comprobante y lo compara con el evento `project_funded` leído de la red."
-- Pulsa **Ver el registro público**: en Stellar Expert se ven la llamada a `fund` del contrato Truway y el evento.
+- Pulsa **Ver el registro público**: en Stellar Expert se ve la llamada `fund(...)` al contrato Truway con el monto.
+- En el panel, "Tesorería en Stellar" abre la pestaña Events del contrato: ahí está cada `project_funded`.
 - Abre "Detalles técnicos": "En la cadena solo hay hashes. Ni nombre ni datos de la persona."
 
 ## 5. De vuelta en la fundación (20 s)

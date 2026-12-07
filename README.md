@@ -66,7 +66,7 @@ npm start         # http://localhost:3000
 1. Abre http://localhost:3000. Es el panel de la fundación.
 2. Crea un enlace de pago (por ejemplo "Mercados para 30 familias", meta $2.000.000) y pulsa **Abrir**.
 3. Elige un monto, un medio de pago y pulsa **Donar**. En unos 10 segundos llegas al comprobante con "✓ Verificado en Stellar".
-4. Pulsa **Ver el registro público**. En Stellar Expert verás la invocación de `fund` y el evento `project_funded`.
+4. Pulsa **Ver el registro público**. En Stellar Expert verás la llamada `fund(...)` al contrato de la fundación con el monto. Los eventos `project_funded` aparecen en la pestaña **Events** del contrato (el botón "Tesorería en Stellar" del panel abre directamente esa pestaña).
 5. Vuelve al panel: la donación aparece leída de la red y el saldo de la tesorería subió.
 
 Otros comandos:
@@ -89,7 +89,7 @@ PUBLIC_URL=http://192.168.1.50:3000 npm start
 
 Instancia de la demo, creada el 6 de diciembre de 2026:
 
-- Tesorería de la fundación (Truway `budget-treasury` v0.4.0): [`CAJGQF4V…EZXX`](https://stellar.expert/explorer/testnet/contract/CAJGQF4VPIR5OAQFRI6DUPNURQ6VXCJOLZUSTSE6GTJEWUNNBGFWEZXX)
+- Tesorería de la fundación (Truway `budget-treasury` v0.4.0): [`CAJGQF4V…EZXX`](https://stellar.expert/explorer/testnet/contract/CAJGQF4VPIR5OAQFRI6DUPNURQ6VXCJOLZUSTSE6GTJEWUNNBGFWEZXX) · [sus eventos `project_funded`](https://stellar.expert/explorer/testnet/contract/CAJGQF4VPIR5OAQFRI6DUPNURQ6VXCJOLZUSTSE6GTJEWUNNBGFWEZXX?filter=events)
 - Despliegue con dos admins de la fundación: [`848f5a06…`](https://stellar.expert/explorer/testnet/tx/848f5a066feba3e24c078104fd9861ce998d30913c41195018df64f71e5e7aa9)
 - Donación `LL-2VU2-QJPR-LUXX` de $50.000 por Nequi (simulado) = 14,19 USDC con TRM 3.523,12:
   - compra de USDC: [`4dcc0664…`](https://stellar.expert/explorer/testnet/tx/4dcc0664cc3d9352f4c80e7b4146f49255ae11b4dff6573c12496fe9c1545585)
