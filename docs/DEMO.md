@@ -1,0 +1,39 @@
+# Guion de demo (3 minutos)
+
+**Antes de empezar:** `npm start` corriendo, el panel abierto en http://localhost:3000 y un enlace ya creado. Si vas a escanear el QR con el celular, arranca con `PUBLIC_URL=http://<tu-IP>:3000 npm start`.
+
+## 1. El problema (20 s)
+
+"¿Cómo dona alguien que no sabe qué es una wallet? Nuestra respuesta: no tiene que saberlo. Paga en pesos como en cualquier tienda, y la fundación recibe en Stellar con un registro que nadie puede borrar."
+
+## 2. La fundación crea un enlace (30 s)
+
+- En el panel: crea "Mercados para 30 familias" con meta de $2.000.000.
+- Muestra el QR y el enlace: "Esto se comparte por WhatsApp o se imprime en un afiche."
+
+## 3. Alguien dona (60 s)
+
+- Abre el enlace (o escanea el QR con el celular).
+- Elige $50.000 y señala el resumen: "La fundación recibe US$14,19, con la TRM oficial de hoy, leída en vivo."
+- Elige Nequi y pulsa Donar. Mientras avanzan los tres pasos: "El pago en pesos es simulado; la conversión y el registro son reales en Stellar testnet."
+
+## 4. El comprobante (40 s)
+
+- "✓ Verificado en Stellar": "Esto no lo dice nuestra base de datos. El navegador calcula el hash del código del comprobante y lo compara con el evento `project_funded` leído de la red."
+- Pulsa **Ver el registro público**: en Stellar Expert se ven la llamada a `fund` del contrato Truway y el evento.
+- Abre "Detalles técnicos": "En la cadena solo hay hashes. Ni nombre ni datos de la persona."
+
+## 5. De vuelta en la fundación (20 s)
+
+- Recarga el panel: la donación aparece leída de Stellar y el saldo subió, en pesos y en USDC.
+- "La tesorería es de la fundación, con sus dos admins. La pasarela solo puede depositar: no puede mover los fondos."
+
+## 6. Cierre (10 s)
+
+"Real: tesorería Truway propia, compra de USDC en el DEX, `fund()` y verificación. Simulado: el cobro en pesos y el retiro a banco, que en producción haría un anchor SEP-24."
+
+## Si algo falla en vivo
+
+- Si una donación falla por liquidez del DEX, reintenta con otro monto.
+- Si se acaba el XLM de la pasarela: `npm run topup`.
+- Como respaldo, la donación `LL-2VU2-QJPR-LUXX` del README tiene sus enlaces a Stellar Expert.
