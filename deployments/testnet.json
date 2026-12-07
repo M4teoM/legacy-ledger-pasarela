@@ -1,0 +1,30 @@
+{
+  "network": "testnet",
+  "note": "Fundación demo publicada. Solo datos públicos: sin llaves secretas.",
+  "foundation": {
+    "name": "Fundación Semillas del Cerro",
+    "admins": [
+      {
+        "publicKey": "GBYT3KG7WGKIPTEKVH2UC5HNVLTO6K2BUU4EMZBZJ347KAT3OE4TD4MD"
+      },
+      {
+        "publicKey": "GAV54QPSCP32JDQOOO2DF6ZINALWED6KYDWATRGG542WN7NO7KKKXOM2"
+      }
+    ]
+  },
+  "treasuryId": "CAJGQF4VPIR5OAQFRI6DUPNURQ6VXCJOLZUSTSE6GTJEWUNNBGFWEZXX",
+  "deployTx": "848f5a066feba3e24c078104fd9861ce998d30913c41195018df64f71e5e7aa9",
+  "deployLedger": 6115950,
+  "links": [
+    {
+      "title": "Huerta escolar La Esperanza",
+      "description": "Semillas, herramientas y riego para la huerta del colegio rural.",
+      "goalCop": 3000000
+    },
+    {
+      "title": "Mercados para 30 familias",
+      "description": "Mercados básicos para familias de la vereda El Retiro durante diciembre.",
+      "goalCop": 2000000
+    }
+  ]
+}
