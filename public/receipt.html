@@ -139,7 +139,8 @@
         $('t-rate').textContent = `TRM oficial de ${rate(d.trm)}${d.trmDate ? ` (${d.trmDate})` : ''}.`;
       }
       $('r-method').textContent = `${d.method} (simulado)`;
-      link($('t-convert'), d.txs.convert.url, d.txs.convert.hash);
+      if (d.txs.convert) link($('t-convert'), d.txs.convert.url, d.txs.convert.hash);
+      else $('t-convert').textContent = 'Sin compra: el DEX no tenía liquidez y se usó el USDC que la pasarela ya tenía';
     }
 
     async function verify(d) {
