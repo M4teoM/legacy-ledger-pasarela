@@ -80,7 +80,7 @@
         const f = await api('/api/foundation');
         $('foundation').textContent = f.foundation;
         document.title = `Panel · ${f.foundation}`;
-        $('treasury-link').href = f.treasuryUrl;
+        $('treasury-link').href = `${f.treasuryUrl}?filter=events`;
         $('bal-cop').textContent = cop(f.balanceCop);
         $('bal-usd').textContent = usd(f.balanceUsdc);
         $('count').textContent = f.donations.length;
