@@ -1,12 +1,13 @@
 // HTTP routes for supplier payments and for showing donors how their
 // donation was spent. Everything shown about spending is read from Stellar.
 import { donations, links, payouts } from './db.mjs';
-import { payoutQuote } from './offramp.mjs';
+import { ensureOfframpAccount, payoutQuote } from './offramp.mjs';
 import { timingSafeEqual } from 'node:crypto';
 import {
   PAYOUT_STEPS,
   adminKeypairs,
   availableByDonation,
+  closeInterrupted,
   payoutCost,
   publicPayout,
   settlePayoutFees,
@@ -35,6 +36,9 @@ export function spendRoutes({ state, readJson, rateLimit }) {
   if (!donations.all().some((d) => d.status === 'processing')) {
     ensureFloat(state).catch((e) => console.warn(`Sin inventario de USDC: ${e.message}`));
   }
+  closeInterrupted();
+  // The anchor's testnet account is ready before the first payout, not during it.
+  if (canPay()) ensureOfframpAccount(state).catch((e) => console.warn(`Cuenta del anchor sin crear: ${e.message}`));
 
   // Payouts made before their cost was measured get it read from the network.
   (async () => {

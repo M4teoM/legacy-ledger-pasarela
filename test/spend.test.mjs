@@ -2,11 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Keypair, scValToNative } from '@stellar/stellar-sdk';
 import { payAction, setBudgetAction, struct, receiptRef, paymentRef } from '../src/spend.mjs';
-import { adminKeypairs, allocate, payoutCost, validatePayout } from '../src/payouts.mjs';
+import { adminKeypairs, allocate, normalizeInvoice, payoutCost, validatePayout } from '../src/payouts.mjs';
 import { usdcCeil } from '../src/offramp.mjs';
 import { hashId } from '../src/stellar.mjs';
 
 const h = (s) => hashId(s);
+
+test('an invoice written in different ways gives the same receipt hash', () => {
+  assert.equal(normalizeInvoice(' fe 2201 '), 'FE2201');
+  assert.equal(normalizeInvoice('FE-2201'), 'FE-2201');
+  assert.deepEqual(h(receiptRef(normalizeInvoice('fe-2201'), 1)),h(receiptRef(normalizeInvoice('FE-2201 '), 1)));
+});
 
 test('contract structs are maps with sorted keys, as Soroban requires', () => {
   const v = struct({ to: h('a'), amount: h('b'), source: h('c') });

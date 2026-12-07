@@ -60,12 +60,17 @@ export async function payoutQuote(cop) {
 export const usdcStroops = (usdc) => toStroops(usdc);
 
 /** VANK's receiving account on testnet: created once, with a USDC trustline. */
-export async function ensureOfframpAccount(state) {
-  if (state.offramp?.publicKey) return state.offramp;
-  const kp = Keypair.random();
-  await friendbot(kp.publicKey());
-  await addUsdcTrustline(kp);
-  state.offramp = { name: `${ANCHOR.name} (simulado en testnet)`, publicKey: kp.publicKey(), secret: kp.secret() };
-  saveState(state);
-  return state.offramp;
+let creating = null;
+export function ensureOfframpAccount(state) {
+  if (state.offramp?.publicKey) return Promise.resolve(state.offramp);
+  // Startup and the first payout may ask at the same time: one account only.
+  creating ??= (async () => {
+    const kp = Keypair.random();
+    await friendbot(kp.publicKey());
+    await addUsdcTrustline(kp);
+    state.offramp = { name: `${ANCHOR.name} (simulado en testnet)`, publicKey: kp.publicKey(), secret: kp.secret() };
+    saveState(state);
+    return state.offramp;
+  })().finally(() => (creating = null));
+  return creating;
 }

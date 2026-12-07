@@ -65,6 +65,9 @@ export function adminKeypairs(state, env = process.env) {
     .filter(Boolean);
 }
 
+/** "fe 2201 " and "FE2201" are the same invoice: its hash is what the contract checks. */
+export const normalizeInvoice = (v) => clean(v, 40).toUpperCase().replace(/\s+/g, '');
+
 export function validatePayout({ supplier, taxId, brebKey, invoice, cop, account }) {
   if (!supplier) return 'Falta el nombre del proveedor';
   if (!/^[0-9]{5,12}(-[0-9])?$/.test(taxId)) return 'El NIT o la cédula del proveedor no es válido';
@@ -116,16 +119,39 @@ async function invoiceUsed(state, invoice) {
   return events.some((e) => e.receiptHash === first);
 }
 
-// Proposals are signed by the same two admins: one payout at a time.
+// Proposals are signed by the same two admins: one payout at a time. The funds
+// of each donation are read when the payout starts, so a second one waits.
 let chain = Promise.resolve();
+let running = false;
+
+/** A payout cut short by a restart cannot resume: it is closed as failed. */
+export function closeInterrupted() {
+  for (const p of payouts.all()) {
+    if (p.status === 'processing') payouts.update(p.id, { status: 'failed', error: 'interrumpido por un reinicio del servidor' });
+  }
+}
 
 export async function startPayout(input, { state }) {
+  if (running) {
+    throw Object.assign(new Error('Hay otro pago en curso. Espera unos 30 segundos a que termine.'), { status: 409 });
+  }
+  // Taken before the first await, so two requests at once cannot both start.
+  running = true;
+  try {
+    return await begin(input, state);
+  } catch (e) {
+    running = false;
+    throw e;
+  }
+}
+
+async function begin(input, state) {
   const p = {
     slug: clean(input.slug, 60),
     supplier: clean(input.supplier, 80),
     taxId: clean(input.taxId, 14),
     brebKey: clean(input.brebKey, 60),
-    invoice: clean(input.invoice, 40),
+    invoice: normalizeInvoice(input.invoice),
     concept: clean(input.concept, 140),
     account: clean(input.account || DEFAULT_ACCOUNT, 10),
     cop: Number(input.cop),
@@ -176,7 +202,7 @@ export async function startPayout(input, { state }) {
     step: 'budget',
     createdAt: new Date().toISOString(),
   });
-  chain = chain.then(() => run(id, state)).catch(() => {});
+  chain = chain.then(() => run(id, state)).catch(() => {}).finally(() => (running = false));
   return record;
 }
 
