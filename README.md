@@ -1,6 +1,6 @@
 # Pasarela Legacy Ledger
 
-**Donar en pesos, sin saber qué es una wallet.** Quien dona abre un enlace o escanea un QR, elige un monto en pesos y paga con PSE, Nequi o tarjeta. Por detrás, la pasarela convierte el aporte a USDC con la TRM oficial, lo deposita en la tesorería de la fundación en Stellar y lo registra con el contrato `budget-treasury` de [Truway](https://truway.gitbook.io/docs). La persona recibe un comprobante que cualquiera puede verificar contra la red.
+**Donar en pesos, sin saber qué es una wallet.** Quien dona abre un enlace o escanea un QR, elige un monto en pesos y paga con PSE, Nequi o tarjeta. Por detrás, la pasarela convierte el aporte a USDC con la tasa en vivo de VANK (un anchor colombiano de Stellar que recibe pesos por PSE), lo deposita en la tesorería de la fundación en Stellar y lo registra con el contrato `budget-treasury` de [Truway](https://truway.gitbook.io/docs). La persona recibe un comprobante que cualquiera puede verificar contra la red.
 
 Proyecto para el bounty **Pasarela de pagos** del hackathon Legacy Ledger (Truway × Comunidad JaveBlockchain, Stellar).
 
@@ -9,9 +9,10 @@ Proyecto para el bounty **Pasarela de pagos** del hackathon Legacy Ledger (Truwa
 | Quien dona | La fundación |
 |---|---|
 | Un enlace con la campaña, montos en pesos y el avance de la meta | Un panel con el saldo de su tesorería en pesos y en USDC |
-| "Donas $50.000 · la fundación recibe US$14,19 · TRM del día" | La lista de donaciones leída directamente de Stellar |
+| "Donas $100.000 · la fundación recibe US$28,30", con la tasa de VANK, la TRM y el costo de red | La lista de donaciones leída directamente de Stellar |
 | Tres pasos de progreso y un comprobante con código `LL-XXXX-XXXX-XXXX` | Enlaces de pago con QR para WhatsApp o impresión |
 | "✓ Verificado en Stellar": su navegador compara el hash de su código con el evento en la red | El enlace a su contrato de tesorería en Stellar Expert |
+| Lo que costó su donación en la red (unos $34) | Cuánto cuesta recibir cada donación, comparado con una pasarela de pagos |
 
 Quien dona nunca ve llaves, XLM, la palabra wallet ni pasos de firma. Las palabras USDC y Stellar solo aparecen en "¿Cómo funciona?" y en los detalles técnicos del comprobante.
 
@@ -20,7 +21,7 @@ Quien dona nunca ve llaves, XLM, la palabra wallet ni pasos de firma. Las palabr
 ```
 Donante (pesos)                Pasarela (servidor)                       Stellar testnet
 ───────────────                ───────────────────                       ───────────────
-Elige $50.000  ──► cotiza con la TRM oficial (datos.gov.co)
+Elige $50.000  ──► cotiza con VANK (SEP-38, en vivo) y la TRM oficial
 Paga con PSE   ──► [SIMULADO] cobro aprobado
                    compra exactamente 14,19 USDC  ─────────────────────►  path payment XLM → USDC (DEX)
                    Truway fund(from, project, source, amount)  ─────────►  USDC → tesorería de la fundación
@@ -28,8 +29,8 @@ Paga con PSE   ──► [SIMULADO] cobro aprobado
 Comprobante    ◄── código LL-…, enlaces a las transacciones  ◄─────────  lectura del evento (RPC getEvents)
 ```
 
-1. **Cotización.** La tasa viene de la TRM que publica la Superintendencia Financiera en [datos.gov.co](https://www.datos.gov.co/resource/32sa-8pi3.json). Los pesos se convierten a dólares redondeando hacia abajo al centavo, para que la fundación nunca reciba menos de lo que se mostró.
-2. **Cobro en pesos (simulado).** Aquí iría la confirmación de PSE, Nequi o una pasarela local. En la demo se aprueba automáticamente.
+1. **Cotización.** La pasarela pide el precio en vivo a [VANK](https://vank.co/en/anchor-stellar), un anchor colombiano de Stellar, con su API de cotizaciones SEP-38 (`GET /price`, pesos por PSE → USDC). Es solo lectura: no mueve dinero ni necesita cuenta. Al lado muestra la TRM que publica la Superintendencia Financiera en [datos.gov.co](https://www.datos.gov.co/resource/32sa-8pi3.json), y la usa si VANK no responde. Los dólares se redondean hacia abajo al centavo, para que la fundación nunca reciba menos de lo que se mostró.
+2. **Cobro en pesos (simulado).** En producción, el depósito PSE lo haría VANK por SEP-24 o SEP-6. En la demo se aprueba automáticamente.
 3. **Conversión.** La cuenta de la pasarela compra en el DEX de Stellar exactamente los USDC que corresponden, con un `pathPaymentStrictReceive` y un margen de deslizamiento del 3 %.
 4. **Registro en Truway.** La pasarela llama a `fund(from, project, source, amount)` en la instancia `budget-treasury` de la fundación. El contrato mueve el USDC a la tesorería y emite `project_funded`.
    - `project` = SHA-256 de `pasarela:proyecto:<slug-del-enlace>`
@@ -46,10 +47,36 @@ La tesorería es **de la fundación**: un contrato `budget-treasury` v0.4.0 prop
 | Despliegue de la tesorería Truway de la fundación | El cobro en pesos (PSE, Nequi o tarjeta): no se mueve dinero real |
 | Compra de USDC en el DEX (path payment XLM → USDC) | El retiro a cuenta bancaria de la fundación (botón deshabilitado) |
 | `fund()` en la tesorería y el evento `project_funded` | Los XLM de la pasarela salen de Friendbot (testnet) |
-| Lectura de donaciones y saldo desde la red | |
+| Lectura de donaciones y saldo desde la red | El depósito por PSE a través de VANK: su sandbox de testnet no respondió, así que no se ejecuta |
+| Costo de red de cada donación (`fee_charged` de sus dos transacciones) | |
+| Cotización de VANK (SEP-38 de producción, solo lectura) | |
 | TRM oficial del día, leída en vivo de datos.gov.co | |
 
-En producción, el cobro en pesos y la conversión a USDC los haría un anchor regulado (SEP-24 o SEP-38) o un proveedor de pagos local, y el retiro a pesos usaría un anchor del lado de la fundación.
+En producción, el cobro en pesos y la conversión a USDC los haría VANK (SEP-24 o SEP-6, con su cotización firme SEP-38), y la fundación retiraría a pesos con VANK a su llave Bre-B.
+
+## Costos y proveedor de pagos locales
+
+Lo caro de recibir donaciones digitales es pasar de pesos a la red, no la red. Por eso medimos los dos costos.
+
+**La red Stellar.** Cada donación son dos transacciones: la compra de USDC y `fund()`. Juntas cuestan unos 0,08 a 0,10 XLM. Al precio de hoy son unos **$34 a $42 por donación**, sin importar el monto, y la pasarela los paga. El comprobante muestra lo que cobró la red en cada caso (`fee_charged`), convertido a pesos con el precio de XLM de CoinGecko.
+
+**El cobro en pesos.** Proponemos a [VANK](https://vank.co/en/anchor-stellar): recibe pesos por PSE desde cualquier banco y entrega USDC en Stellar, y en sentido contrario paga a una llave Bre-B. Sirve a la vez para el cobro local y para el retiro de la fundación.
+
+- Su cotización en vivo estuvo 0,29 % por encima de la TRM el 6 de diciembre de 2026.
+- Su guía de integración indica una tarifa fija de $1.785 por depósito PSE, que su cotización SEP-38 no incluye.
+
+Comparado con una pasarela que cobra un porcentaje ([tarifas de Wompi publicadas por Nequi](https://ayuda.nequi.com.co/hc/es/articles/38968957037069-Tarifas-de-la-app-Nequi-Negocios): 1,5 % Nequi o Bancolombia, 1,99 % tarjeta, 2,69 % PSE de otros bancos, más IVA):
+
+| Donación | Esta pasarela (PSE con VANK + Stellar) | Pasarela por porcentaje |
+|---:|---:|---:|
+| $50.000 | $1.972 (3,9 %) | $893 a $1.601 |
+| $100.000 | $2.117 (2,1 %) | $1.785 a $3.201 |
+| $200.000 | $2.407 (1,2 %) | $3.570 a $6.402 |
+| $500.000 | $3.277 (0,66 %) | $8.925 a $16.006 |
+
+Con una tarifa fija, cuanto más grande la donación, más barata en proporción. Por debajo de unos $100.000, una pasarela por porcentaje cobra menos, pero el dinero se queda en pesos y sin registro público. El panel de la fundación muestra esta tabla con la tasa del momento.
+
+Pendiente para producción: confirmar la tarifa con VANK, que pide registrar el dominio de la plataforma y certificar tres transacciones en su sandbox.
 
 ## Probarlo
 
