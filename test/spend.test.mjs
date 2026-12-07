@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Keypair, scValToNative } from '@stellar/stellar-sdk';
 import { payAction, setBudgetAction, struct, receiptRef, paymentRef } from '../src/spend.mjs';
-import { allocate, validatePayout } from '../src/payouts.mjs';
+import { allocate, payoutCost, validatePayout } from '../src/payouts.mjs';
 import { usdcCeil } from '../src/offramp.mjs';
 import { hashId } from '../src/stellar.mjs';
 
@@ -70,4 +70,11 @@ test('payments need a supplier, tax id, Bre-B key, invoice and a PUC account', (
   assert.match(validatePayout({ ...ok, taxId: 'abc' }), /NIT/);
   assert.match(validatePayout({ ...ok, account: 'gastos' }), /PUC/);
   assert.match(validatePayout({ ...ok, cop: 500 }), /entre/);
+});
+
+test("the cost of a payout adds VANK's fee and the measured network fee", () => {
+  const c = payoutCost({ cop: 50_000, feeCop: 1837, networkFeeCop: 251, networkFeeXlm: 0.42, networkTxs: 4 });
+  assert.equal(c.totalCop, 2088);
+  assert.equal(c.totalPct, 4.18);
+  assert.equal(payoutCost({ cop: 50_000 }).totalCop, null, 'unknown until measured');
 });

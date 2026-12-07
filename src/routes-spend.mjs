@@ -2,7 +2,14 @@
 // donation was spent. Everything shown about spending is read from Stellar.
 import { donations, links, payouts } from './db.mjs';
 import { payoutQuote } from './offramp.mjs';
-import { PAYOUT_STEPS, availableByDonation, publicPayout, startPayout } from './payouts.mjs';
+import {
+  PAYOUT_STEPS,
+  availableByDonation,
+  payoutCost,
+  publicPayout,
+  settlePayoutFees,
+  startPayout,
+} from './payouts.mjs';
 import { membersOf, paymentEvents } from './spend.mjs';
 import { accountUrl, fromStroops, txUrl } from './stellar.mjs';
 
@@ -11,6 +18,11 @@ const notFound = (msg) => Object.assign(new Error(msg), { status: 404 });
 export function spendRoutes({ state, readJson, rateLimit }) {
   // Spending needs both admins' keys; a public demo started from published data has none.
   const canPay = () => state.foundation.admins.length >= 2 && state.foundation.admins.every((a) => a.secret);
+  // Payouts made before their cost was measured get it read from the network.
+  (async () => {
+    for (const p of payouts.all()) if (p.status === 'done' && p.networkFeeXlm == null) await settlePayoutFees(p.id).catch(() => {});
+  })();
+
   let cache = { at: 0, data: null };
   async function payments(force = false) {
     if (!force && cache.data && Date.now() - cache.at < 4000) return cache.data;
@@ -41,9 +53,15 @@ export function spendRoutes({ state, readJson, rateLimit }) {
         steps: PAYOUT_STEPS,
         payments: events.slice().reverse().map((e) => {
           const hit = byReceipt.get(e.receiptHash);
+          const share = hit ? Number(hit.part.usdc) / Number(hit.p.usdc) : 0;
+          const cost = hit ? payoutCost(hit.p) : null;
           return {
             amount: e.amount,
-            cop: hit ? Math.round((hit.p.cop * Number(hit.part.usdc)) / Number(hit.p.usdc)) : null,
+            cop: hit ? Math.round(hit.p.cop * share) : null,
+            // This part's share of what paying the supplier cost (VANK + network).
+            costCop: cost?.totalCop != null ? Math.round(cost.totalCop * share) : null,
+            anchorFeeCop: cost?.anchorFeeCop != null ? Math.round(cost.anchorFeeCop * share) : null,
+            networkFeeCop: cost?.networkFeeCop != null ? Math.round(cost.networkFeeCop * share) : null,
             supplier: hit?.p.supplier ?? null,
             concept: hit?.p.concept ?? null,
             invoice: hit?.p.invoice ?? null,
@@ -70,8 +88,9 @@ export function spendRoutes({ state, readJson, rateLimit }) {
     }],
 
     ['GET', /^\/api\/payouts\/(PG-[A-Z0-9-]+)$/, async (_req, m) => {
-      const p = payouts.get(m[1]);
+      let p = payouts.get(m[1]);
       if (!p) throw notFound('Pago no encontrado');
+      if (p.status === 'done' && p.networkFeeXlm == null) p = (await settlePayoutFees(p.id).catch(() => p)) || p;
       return publicPayout(p);
     }],
 

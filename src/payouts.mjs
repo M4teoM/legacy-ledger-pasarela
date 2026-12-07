@@ -4,6 +4,7 @@
 // supplier's Bre-B key in pesos (simulated).
 import { randomBytes } from 'node:crypto';
 import { Keypair } from '@stellar/stellar-sdk';
+import { feesXlm, xlmPriceCop } from './costs.mjs';
 import { links, payouts } from './db.mjs';
 import { ensureOfframpAccount, payoutQuote, usdcStroops } from './offramp.mjs';
 import {
@@ -188,10 +189,43 @@ async function run(id, state) {
     await new Promise((r) => setTimeout(r, 1200));
     save({ status: 'done', step: 'done', brebAt: new Date().toISOString(), completedAt: new Date().toISOString() });
     console.log(`Pago ${id}: $${p.cop} a ${p.supplier} = ${p.usdc} USDC en ${p.parts.length} parte(s)`);
+    await settlePayoutFees(id).catch((e) => console.warn(`Costo de red de ${id}: ${e.message}`));
   } catch (e) {
     console.error(`Pago ${id} falló:`, e);
     save({ status: 'failed', error: e.message });
   }
+}
+
+/** What the network really charged for every transaction of a payout, in XLM and pesos. */
+export async function settlePayoutFees(id) {
+  const p = payouts.get(id);
+  if (!p || p.status !== 'done' || p.networkFeeXlm != null) return p;
+  const hashes = p.parts.flatMap((part) => Object.values(part.txs));
+  const [xlm, xlmCop] = await Promise.all([feesXlm(hashes), xlmPriceCop()]);
+  if (!(xlm > 0)) return p;
+  return payouts.update(id, {
+    networkFeeXlm: Number(xlm.toFixed(7)),
+    networkFeeCop: xlmCop ? Math.max(1, Math.round(xlm * xlmCop)) : null,
+    networkTxs: hashes.length,
+  });
+}
+
+/**
+ * Cost of paying a supplier: VANK's fee for the Bre-B payout (inside the USDC
+ * sent) and the network fees of the budget and payment transactions.
+ */
+export function payoutCost(p) {
+  const anchor = p.feeCop != null ? Math.round(p.feeCop) : null;
+  const network = p.networkFeeCop ?? null;
+  const total = (anchor ?? 0) + (network ?? 0);
+  return {
+    anchorFeeCop: anchor,
+    networkFeeCop: network,
+    networkFeeXlm: p.networkFeeXlm ?? null,
+    networkTxs: p.networkTxs ?? null,
+    totalCop: anchor != null || network != null ? total : null,
+    totalPct: anchor != null || network != null ? Number(((total / p.cop) * 100).toFixed(2)) : null,
+  };
 }
 
 export function publicPayout(p, { withPersonal = true } = {}) {
@@ -212,6 +246,7 @@ export function publicPayout(p, { withPersonal = true } = {}) {
     rate: p.rate,
     rateSource: p.rateSource,
     feeCop: p.feeCop,
+    cost: payoutCost(p),
     to: p.to || null,
     toName: p.toName || null,
     status: p.status,
