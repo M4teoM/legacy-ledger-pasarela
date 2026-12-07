@@ -40,6 +40,30 @@ function newId() {
   return `PG-${s.slice(0, 4)}-${s.slice(4, 8)}`;
 }
 
+/**
+ * The foundation admins' keys: from the local state (`npm run setup`) or, on a
+ * public server started without state, from FOUNDATION_ADMIN_SECRETS (testnet
+ * secrets, comma separated, set in the host's environment, never in the repo).
+ * Only keys that belong to the treasury's admins are used.
+ */
+export function adminKeypairs(state, env = process.env) {
+  const fromEnv = (env.FOUNDATION_ADMIN_SECRETS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((s) => {
+      try {
+        return Keypair.fromSecret(s);
+      } catch {
+        return null;
+      }
+    })
+    .filter(Boolean);
+  return state.foundation.admins
+    .map((a) => (a.secret ? Keypair.fromSecret(a.secret) : fromEnv.find((k) => k.publicKey() === a.publicKey)))
+    .filter(Boolean);
+}
+
 export function validatePayout({ supplier, taxId, brebKey, invoice, cop, account }) {
   if (!supplier) return 'Falta el nombre del proveedor';
   if (!/^[0-9]{5,12}(-[0-9])?$/.test(taxId)) return 'El NIT o la cédula del proveedor no es válido';
@@ -139,7 +163,7 @@ export async function startPayout(input, { state }) {
 }
 
 async function run(id, state) {
-  const [admin1, admin2] = state.foundation.admins.map((a) => Keypair.fromSecret(a.secret));
+  const [admin1, admin2] = adminKeypairs(state);
   const p = payouts.get(id);
   const treasury = state.treasuryId;
   const save = (patch) => payouts.update(id, patch);

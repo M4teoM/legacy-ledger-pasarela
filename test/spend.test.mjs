@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Keypair, scValToNative } from '@stellar/stellar-sdk';
 import { payAction, setBudgetAction, struct, receiptRef, paymentRef } from '../src/spend.mjs';
-import { allocate, payoutCost, validatePayout } from '../src/payouts.mjs';
+import { adminKeypairs, allocate, payoutCost, validatePayout } from '../src/payouts.mjs';
 import { usdcCeil } from '../src/offramp.mjs';
 import { hashId } from '../src/stellar.mjs';
 
@@ -77,4 +77,14 @@ test("the cost of a payout adds VANK's fee and the measured network fee", () => 
   assert.equal(c.totalCop, 2088);
   assert.equal(c.totalPct, 4.18);
   assert.equal(payoutCost({ cop: 50_000 }).totalCop, null, 'unknown until measured');
+});
+
+test('admin keys come from local state or the environment, and only the treasury admins count', () => {
+  const [a, b, stranger] = [Keypair.random(), Keypair.random(), Keypair.random()];
+  const published = { foundation: { admins: [{ publicKey: a.publicKey() }, { publicKey: b.publicKey() }] } };
+  assert.equal(adminKeypairs(published, {}).length, 0);
+  const env = { FOUNDATION_ADMIN_SECRETS: `${b.secret()}, ${stranger.secret()},no-es-llave,${a.secret()}` };
+  assert.deepEqual(adminKeypairs(published, env).map((k) => k.publicKey()), [a.publicKey(), b.publicKey()]);
+  const local = { foundation: { admins: [{ publicKey: a.publicKey(), secret: a.secret() }, { publicKey: b.publicKey(), secret: b.secret() }] } };
+  assert.equal(adminKeypairs(local, {}).length, 2);
 });

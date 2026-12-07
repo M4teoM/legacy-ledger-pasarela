@@ -2,8 +2,10 @@
 // donation was spent. Everything shown about spending is read from Stellar.
 import { donations, links, payouts } from './db.mjs';
 import { payoutQuote } from './offramp.mjs';
+import { timingSafeEqual } from 'node:crypto';
 import {
   PAYOUT_STEPS,
+  adminKeypairs,
   availableByDonation,
   payoutCost,
   publicPayout,
@@ -17,8 +19,17 @@ import { accountUrl, fromStroops, txUrl } from './stellar.mjs';
 const notFound = (msg) => Object.assign(new Error(msg), { status: 404 });
 
 export function spendRoutes({ state, readJson, rateLimit }) {
-  // Spending needs both admins' keys; a public demo started from published data has none.
-  const canPay = () => state.foundation.admins.length >= 2 && state.foundation.admins.every((a) => a.secret);
+  // Spending needs both admins' keys; a public demo started from published data
+  // has them only if the host sets FOUNDATION_ADMIN_SECRETS.
+  const canPay = () => adminKeypairs(state).length >= 2;
+  // On a public server, PAYOUT_PIN keeps visitors from spending the demo treasury.
+  const pin = process.env.PAYOUT_PIN || '';
+  const pinOk = (given) => {
+    if (!pin) return true;
+    const a = Buffer.from(String(given ?? ''));
+    const b = Buffer.from(pin);
+    return a.length === b.length && timingSafeEqual(a, b);
+  };
   // Payouts made before their cost was measured get it read from the network.
   (async () => {
     for (const p of payouts.all()) if (p.status === 'done' && p.networkFeeXlm == null) await settlePayoutFees(p.id).catch(() => {});
@@ -52,6 +63,7 @@ export function spendRoutes({ state, readJson, rateLimit }) {
       const events = await payments().catch(() => []);
       return {
         canPay: canPay(),
+        needsPin: Boolean(pin),
         steps: PAYOUT_STEPS,
         payments: events.slice().reverse().map((e) => {
           const hit = byReceipt.get(e.receiptHash);
@@ -86,7 +98,9 @@ export function spendRoutes({ state, readJson, rateLimit }) {
         );
       }
       rateLimit(req, 'payout');
-      return publicPayout(await startPayout(await readJson(req), { state }));
+      const body = await readJson(req);
+      if (!pinOk(body.pin)) throw Object.assign(new Error('El PIN de la fundación no es correcto'), { status: 403 });
+      return publicPayout(await startPayout(body, { state }));
     }],
 
     ['GET', /^\/api\/payouts\/(PG-[A-Z0-9-]+)$/, async (_req, m) => {
