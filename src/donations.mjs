@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { Keypair } from '@stellar/stellar-sdk';
 import { MIN_COP, MAX_COP } from './config.mjs';
 import { donations, links } from './db.mjs';
-import { buyUsdc, fundTreasury, hashId, toStroops, txUrl } from './stellar.mjs';
+import { buyUsdc, fundTreasury, hashId, projectFundedEvents, toStroops, txUrl, usdcBalance } from './stellar.mjs';
 import { copToUsdc, getTrm } from './trm.mjs';
 import { anchorQuote, feesXlm, gatewayCosts, xlmPriceCop } from './costs.mjs';
 
@@ -115,32 +115,93 @@ export async function startDonation({ slug, cop, method, displayName }, ctx) {
   return d;
 }
 
+/**
+ * Donations the server left half-way (it restarted, or fund() failed after
+ * the USDC was bought) are picked up where they stopped. A donation that
+ * already bought its USDC never buys again.
+ */
+export function resumePending(ctx) {
+  const pending = donations.all().filter(
+    (d) => d.status === 'processing' || (d.status === 'failed' && d.txs.convert && !d.txs.record),
+  );
+  for (const d of pending) {
+    console.log(`Retomando la donación ${d.id} desde el paso ${d.step}`);
+    donations.update(d.id, { status: 'processing', error: null });
+    chain = chain.then(() => process(d.id, ctx)).catch(() => {});
+  }
+  return pending.length;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * USDC for the donation: bought on the DEX; if the DEX has no liquidity right
+ * now, taken from USDC the gateway already holds (its float), and said so.
+ */
+async function convert(platform, usdc) {
+  try {
+    const buy = await buyUsdc(platform, usdc);
+    return { hash: buy.hash, xlmSpent: buy.xlmQuoted, from: 'dex' };
+  } catch (err) {
+    const held = await usdcBalance(platform.publicKey()).catch(() => '0');
+    if (Number(held) >= Number(usdc)) {
+      console.warn(`DEX sin liquidez (${err.message}); uso ${usdc} USDC del inventario de la pasarela`);
+      return { hash: null, xlmSpent: null, from: 'float' };
+    }
+    throw err;
+  }
+}
+
+/** fund() with retries; before retrying, checks the network so a donation is never recorded twice. */
+async function record(platform, state, d) {
+  let last;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      return await fundTreasury(
+        platform,
+        state.treasuryId,
+        Buffer.from(d.projectHash, 'hex'),
+        Buffer.from(d.sourceHash, 'hex'),
+        toStroops(d.usdc),
+      );
+    } catch (err) {
+      last = err;
+      console.warn(`fund() de ${d.id}, intento ${attempt}: ${err.message}`);
+      await sleep(2000 * attempt);
+      const events = await projectFundedEvents(state.treasuryId, state.deployLedger).catch(() => []);
+      const ev = events.find((e) => e.source === d.sourceHash);
+      if (ev) return { hash: ev.txHash, ledger: ev.ledger };
+    }
+  }
+  throw last;
+}
+
 async function process(id, { state }) {
   const platform = Keypair.fromSecret(state.platform.secret);
   const d = donations.get(id);
   try {
     // 1. Collection in pesos. SIMULATED: a real deployment would confirm a
     //    PSE/Nequi/card payment through a local payment provider here.
-    await new Promise((r) => setTimeout(r, 1200));
-    donations.update(id, { step: 'convert', collectedAt: new Date().toISOString() });
+    if (!d.collectedAt) {
+      await sleep(1200);
+      donations.update(id, { step: 'convert', collectedAt: new Date().toISOString() });
+    }
 
     // 2. The platform buys exactly the USDC owed on the Stellar DEX.
-    const buy = await buyUsdc(platform, d.usdc);
-    donations.update(id, {
-      step: 'record',
-      xlmSpent: buy.xlmQuoted,
-      txs: { ...d.txs, convert: buy.hash },
-    });
+    if (!d.txs.convert && !d.convertedFrom) {
+      const buy = await convert(platform, d.usdc);
+      donations.update(id, {
+        step: 'record',
+        xlmSpent: buy.xlmSpent,
+        convertedFrom: buy.from,
+        txs: buy.hash ? { ...d.txs, convert: buy.hash } : d.txs,
+      });
+    }
 
     // 3. Truway fund(): USDC moves into the foundation's treasury, earmarked
     //    for the link's project, and `project_funded` is emitted.
-    const fund = await fundTreasury(
-      platform,
-      state.treasuryId,
-      Buffer.from(d.projectHash, 'hex'),
-      Buffer.from(d.sourceHash, 'hex'),
-      toStroops(d.usdc),
-    );
+    donations.update(id, { step: 'record' });
+    const fund = await record(platform, state, d);
     donations.update(id, {
       status: 'done',
       step: 'done',
@@ -176,7 +237,12 @@ export function publicDonation(d) {
     displayName: d.displayName,
     status: d.status,
     step: d.step,
-    error: d.status === 'failed' ? 'No pudimos completar la donación. No se hizo ningún cobro.' : null,
+    error: d.status === 'failed'
+      ? d.txs.convert
+        ? 'Tu aporte ya se convirtió, pero falta registrarlo en la tesorería. Lo reintentaremos automáticamente.'
+        : 'No pudimos completar la donación. No se hizo ningún cobro.'
+      : null,
+    convertedFrom: d.convertedFrom ?? 'dex',
     projectHash: d.projectHash,
     sourceHash: d.sourceHash,
     sourceRef: sourceRef(d.id),

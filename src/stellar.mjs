@@ -238,6 +238,12 @@ export async function projectFundedEvents(treasuryId, startLedger) {
   return out;
 }
 
+/** USDC the account holds (classic balance, 7 decimals as a string). */
+export async function usdcBalance(publicKey) {
+  const account = await horizon.loadAccount(publicKey);
+  return account.balances.find((b) => b.asset_code === USDC.code && b.asset_issuer === USDC.issuer)?.balance ?? '0';
+}
+
 export async function xlmBalance(publicKey) {
   const account = await horizon.loadAccount(publicKey);
   return account.balances.find((b) => b.asset_type === 'native')?.balance ?? '0';

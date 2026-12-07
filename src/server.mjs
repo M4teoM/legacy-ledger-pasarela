@@ -5,7 +5,7 @@ import QRCode from 'qrcode';
 import { PORT, PUBLIC_URL, ROOT, MIN_COP, MAX_COP, USDC_SAC } from './config.mjs';
 import { bootState } from './bootstrap.mjs';
 import { donations, links } from './db.mjs';
-import { publicDonation, quote, settleFees, startDonation, sourceRef, validateAmount } from './donations.mjs';
+import { publicDonation, quote, resumePending, settleFees, startDonation, sourceRef, validateAmount } from './donations.mjs';
 import { ANCHOR, CARD_GATEWAY_REFERENCE, costTable, gatewayCosts, xlmPriceCop } from './costs.mjs';
 import { createLink } from './links.mjs';
 import { spendRoutes } from './routes-spend.mjs';
@@ -327,6 +327,9 @@ const server = createServer(async (req, res) => {
     send(res, status, { error: status >= 500 ? 'Error interno, intenta de nuevo' : err.message });
   }
 });
+
+// Donations left half-way by a restart are finished, without buying twice.
+if (state.platform?.secret) resumePending({ state });
 
 // Donations made before fees were tracked get theirs read from the network.
 (async () => {
