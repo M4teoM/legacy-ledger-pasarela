@@ -57,6 +57,14 @@
         <p class="hint">Tu navegador calcula el SHA-256 de tu código de comprobante y lo compara con el campo <code>source</code> del evento leído de Stellar. En la red solo hay ese hash: ni tu nombre ni tus datos.</p>
       </details>
     </article>
+
+    <section class="card hidden" id="usage" aria-labelledby="usage-title" aria-live="polite">
+      <h2 id="usage-title">Así se usó tu donación</h2>
+      <p class="muted" id="usage-summary"></p>
+      <ul id="usage-list" style="list-style:none;padding:0;margin:0"></ul>
+      <p class="hint">Cada pago está en la tesorería Truway de la fundación (evento <code>payment_executed</code>): lo propuso un admin, lo aprobó otro y lleva el hash de la factura como soporte. Se lee de Stellar, no de nuestra base de datos.</p>
+    </section>
+    <script type="module" src="/assets/usage.js"></script>
     <p class="foot">Registro con <a href="https://truway.gitbook.io/docs" target="_blank" rel="noopener">Truway</a> · Proof of Spend sobre Stellar</p>
   </main>
 
