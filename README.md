@@ -21,7 +21,7 @@ Corre en el plan gratis de Render a partir de este repo ([`render.yaml`](render.
 | Un enlace con la campaña, montos en pesos y el avance de la meta | Un panel con el saldo de su tesorería en pesos y en USDC |
 | "Donas $100.000 · la fundación recibe US$28,30", con la tasa de VANK, la TRM y el costo de red | La lista de donaciones leída directamente de Stellar |
 | Tres pasos de progreso y un comprobante con código `LL-XXXX-XXXX-XXXX` | Enlaces de pago con QR para WhatsApp o impresión |
-| "✓ Verificado en Stellar": su navegador compara el hash de su código con el evento en la red | El enlace a su contrato de tesorería en Stellar Expert |
+| "✓ Verificado en el registro público": su navegador compara el hash de su código con el evento en Stellar | El enlace a su contrato de tesorería en Stellar Expert |
 | Lo que costó su donación en la red (unos $34) | Cuánto cuesta recibir cada donación, comparado con una pasarela de pagos |
 | "Así se usó tu donación": a qué proveedor se pagó, cuánto en pesos y con qué factura | Un formulario para pagar a un proveedor en pesos con las donaciones de una campaña, aprobado por sus dos admins |
 
@@ -97,7 +97,7 @@ En producción, el cobro en pesos y la conversión a USDC los haría VANK (SEP-2
 
 Lo caro de recibir donaciones digitales es pasar de pesos a la red, no la red. Por eso medimos los dos costos.
 
-**La red Stellar.** Cada donación son dos transacciones: la compra de USDC y `fund()`. Juntas cuestan unos 0,08 a 0,10 XLM. Al precio de hoy son unos **$34 a $42 por donación**, sin importar el monto, y la pasarela los paga. El comprobante muestra lo que cobró la red en cada caso (`fee_charged`), convertido a pesos con el precio de XLM de CoinGecko.
+**La red Stellar.** Cada donación son dos transacciones: la compra de USDC y `fund()`. Juntas cuestan unos 0,08 a 0,10 XLM. Al precio de hoy son unos **$34 a $42 por donación**, sin importar el monto, y la pasarela los paga. El comprobante muestra lo que cobró la red en cada caso (`fee_charged`), convertido a pesos con el precio de XLM de CoinGecko o, si CoinGecko no responde, el de Kraken en dólares por la TRM.
 
 **El cobro en pesos.** Proponemos a [VANK](https://vank.co/en/anchor-stellar): recibe pesos por PSE desde cualquier banco y entrega USDC en Stellar, y en sentido contrario paga a una llave Bre-B. Sirve a la vez para el cobro local y para los pagos de la fundación a sus proveedores.
 
@@ -133,9 +133,9 @@ npm run setup     # crea las cuentas de testnet y despliega la tesorería de la 
 npm start         # http://localhost:3000
 ```
 
-1. Abre http://localhost:3000. Es el panel de la fundación. Arriba, **"✓ Listo para la demo"** revisa contra los servicios reales la red, el XLM de la pasarela, la liquidez del DEX, el inventario de USDC, la TRM, VANK en los dos sentidos y las llaves de los admins, y dice qué corregir si algo falla. Separa lo que rompe la demo (red, XLM, liquidez) de los avisos, que solo quitan un respaldo o un paso opcional. Al arrancar, si la pasarela no tiene USDC, compra un inventario de 20 USDC (`FLOAT_USDC` cambia la cantidad; `0` lo desactiva) para que una donación pase aunque el DEX se quede sin liquidez.
+1. Abre http://localhost:3000. Es el panel de la fundación. Arriba, **"✓ Demo lista"** revisa contra los servicios reales la red, el XLM de la pasarela, la liquidez del DEX, el inventario de USDC, la TRM, VANK en los dos sentidos y las llaves de los admins, y dice qué corregir si algo falla. Separa lo que rompe la demo (red, XLM, liquidez) de los avisos, que solo quitan un respaldo o un paso opcional. Al arrancar, si la pasarela no tiene USDC, compra un inventario de 20 USDC (`FLOAT_USDC` cambia la cantidad; `0` lo desactiva) para que una donación pase aunque el DEX se quede sin liquidez.
 2. Crea un enlace de pago (por ejemplo "Mercados para 30 familias", meta $2.000.000) y pulsa **Abrir**.
-3. Elige un monto, un medio de pago y pulsa **Donar**. Aparece la pantalla simulada de PSE, Nequi o tarjeta; al aprobar, en unos 10 segundos llegas al comprobante con "✓ Verificado en Stellar". Desde ahí se comparte por WhatsApp o se guarda en PDF.
+3. Elige un monto, un medio de pago y pulsa **Donar**. Aparece la pantalla simulada de PSE, Nequi o tarjeta; al aprobar, en unos 10 segundos llegas al comprobante con "✓ Verificado en el registro público". Desde ahí se comparte por WhatsApp o se guarda en PDF.
 4. Pulsa **Ver el registro público**. En Stellar Expert verás la llamada `fund(...)` al contrato de la fundación con el monto. Los eventos `project_funded` aparecen en la pestaña **Events** del contrato (el botón "Tesorería en Stellar" del panel abre directamente esa pestaña).
 5. Vuelve al panel: la donación aparece leída de la red y el saldo de la tesorería subió.
 6. En **Pagar a un proveedor en pesos**, elige la campaña, llena proveedor, NIT, llave Bre-B, factura y monto. Verás cuántos USDC salen con la cotización de VANK. Pulsa **Proponer y aprobar el pago**: en unos 30 segundos pasan el presupuesto, la propuesta del admin 1 y la aprobación del admin 2, y el pago aparece en **Pagos de la fundación**, leído de la red.
@@ -176,7 +176,16 @@ Instancia de la demo, creada el 6 de diciembre de 2026:
   - compra de USDC: [`4dcc0664…`](https://stellar.expert/explorer/testnet/tx/4dcc0664cc3d9352f4c80e7b4146f49255ae11b4dff6573c12496fe9c1545585)
   - `fund()` y `project_funded`: [`7218cd1a…`](https://stellar.expert/explorer/testnet/tx/7218cd1ae3ecf79236c894f2ff4d365b7a39ad8b6f94964359f9d3c174d1bee1)
 
-Pago a un proveedor, en una instancia de desarrollo ([tesorería `CDYIRQTH…RWD7`](https://stellar.expert/explorer/testnet/contract/CDYIRQTHDYRCJ4YBAZRFFXOVKIIOUY64EXNVQD55FX66JOGCH25IRWD7?filter=events)): $30.000 a "Distribuidora El Cerro SAS" = 9,28 USDC con la cotización de VANK, desde la donación `LL-JSRN-2CXT-6HXR`:
+Donación hecha desde un celular en la demo pública: `LL-PL4R-ZSTM-RXRG`, $50.000 por PSE (simulado) = 14,13 USDC con la tasa de VANK ($3.536,58), costo de red $35:
+  - compra de USDC: [`dbfd6a56…`](https://stellar.expert/explorer/testnet/tx/dbfd6a56ec0bc8a72077bfe7f6ff1502deff31232e3c5169333111fa043b7111)
+  - `fund()` y `project_funded`: [`4fc26219…`](https://stellar.expert/explorer/testnet/tx/4fc262196d84bfa9cdfb885451c5638808961153263fd78990e636086a8c1f7a)
+
+Pago a un proveedor en la misma tesorería: `PG-RWP2-JW6L`, $20.000 por Bre-B (simulado) = 6,36 USDC con la cotización de VANK, desde la donación `LL-3RRV-7R5J-CG4C`. Costó $2.133 (10,7 %): $1.807 de comisión de VANK y $326 de red por las cuatro transacciones:
+  - presupuesto propuesto y aprobado: [`bd4f7a19…`](https://stellar.expert/explorer/testnet/tx/bd4f7a19e2ef380aab35f1adae0e5c9c77eb34a86d33db129ad668d3b32c6e85) · [`41147025…`](https://stellar.expert/explorer/testnet/tx/41147025ba652904476c562601da59f51ed74faacf4bd038b1dc46ad5af02987)
+  - pago propuesto por el admin 1: [`f73904c4…`](https://stellar.expert/explorer/testnet/tx/f73904c4e6242666b1ecec2206e7635be8a3313cb2ad17adc74b66d59a8f9249)
+  - pago aprobado por el admin 2 y `payment_executed`: [`3579a16f…`](https://stellar.expert/explorer/testnet/tx/3579a16fccd22cf0d88b65c98b9cf71a3610f12aedb32b4565b6e7da2afd9aa6)
+
+Primer pago a un proveedor, en una instancia de desarrollo ([tesorería `CDYIRQTH…RWD7`](https://stellar.expert/explorer/testnet/contract/CDYIRQTHDYRCJ4YBAZRFFXOVKIIOUY64EXNVQD55FX66JOGCH25IRWD7?filter=events)): $30.000 a "Distribuidora El Cerro SAS" = 9,28 USDC con la cotización de VANK, desde la donación `LL-JSRN-2CXT-6HXR`:
   - presupuesto propuesto y aprobado: [`63f8b1e7…`](https://stellar.expert/explorer/testnet/tx/63f8b1e7fc2d42dc4ae9f9a7783621931ddedfd08c6b6f145a78a4bc8103e84f) · [`443e2ab7…`](https://stellar.expert/explorer/testnet/tx/443e2ab79c0d24e281aa96e83302166d38cbbdbbf9e41e4a17897d629d453126)
   - pago propuesto por el admin 1: [`c216ddff…`](https://stellar.expert/explorer/testnet/tx/c216ddff846d18340c4dd338ac5694883f1c42f539cf3c5026057cb04194ccd1)
   - pago aprobado por el admin 2 y `payment_executed`: [`f80841af…`](https://stellar.expert/explorer/testnet/tx/f80841af6bc3b7548246e46f4bf5f5bcd1e19fe59f8bea10910394f3d8cbd687)
