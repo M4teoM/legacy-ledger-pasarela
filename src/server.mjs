@@ -8,6 +8,7 @@ import { donations, links } from './db.mjs';
 import { publicDonation, quote, settleFees, startDonation, sourceRef, validateAmount } from './donations.mjs';
 import { ANCHOR, CARD_GATEWAY_REFERENCE, costTable, gatewayCosts, xlmPriceCop } from './costs.mjs';
 import { createLink } from './links.mjs';
+import { spendRoutes } from './routes-spend.mjs';
 import {
   accountUrl,
   contractUrl,
@@ -299,6 +300,7 @@ const routes = [
     };
   }],
 ];
+routes.push(...spendRoutes({ state, readJson }));
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, PUBLIC_URL);
