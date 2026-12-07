@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Donar</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <div class="notice" role="note">
+    <div class="wrap narrow">Demo en red de pruebas. El pago en pesos es simulado y no se cobra dinero real; el registro de la donación sí es real y público.</div>
+  </div>
+  <header class="topbar">
+    <div class="wrap narrow"><span class="brand" id="foundation">Fundación</span></div>
+  </header>
+
+  <main class="wrap narrow">
+    <section id="form-view">
+      <div class="card">
+        <h1 id="title">Cargando…</h1>
+        <p id="description" class="muted"></p>
+        <div id="goal" class="hidden">
+          <div class="progress" aria-hidden="true"><div id="goal-bar" style="width:0"></div></div>
+          <small id="goal-text"></small>
+        </div>
+      </div>
+
+      <form class="card" id="donate-form" novalidate>
+        <h2>¿Cuánto quieres donar?</h2>
+        <div class="chips" id="chips" role="group" aria-label="Montos sugeridos"></div>
+
+        <label for="amount">Otro monto</label>
+        <div class="money-input">
+          <span aria-hidden="true">$</span>
+          <input id="amount" inputmode="numeric" autocomplete="off" placeholder="50.000" aria-describedby="amount-hint">
+        </div>
+        <div class="hint" id="amount-hint"></div>
+
+        <fieldset style="border:0;padding:0;margin:0">
+          <legend class="legend">¿Cómo quieres pagar?</legend>
+          <div class="methods">
+            <label class="method" style="margin:0"><input type="radio" name="method" value="pse" checked><span>PSE</span></label>
+            <label class="method" style="margin:0"><input type="radio" name="method" value="nequi"><span>Nequi</span></label>
+            <label class="method" style="margin:0"><input type="radio" name="method" value="card"><span>Tarjeta</span></label>
+          </div>
+        </fieldset>
+
+        <label for="name">Tu nombre <span class="muted" style="font-weight:400">(opcional, solo para tu comprobante)</span></label>
+        <input id="name" maxlength="60" autocomplete="name" placeholder="Anónimo">
+
+        <div class="summary" id="summary" aria-live="polite">
+          <div class="row"><span>Donas</span><strong id="sum-cop">—</strong></div>
+          <div class="row"><span>La fundación recibe</span><strong id="sum-usd">—</strong></div>
+          <div class="row"><small id="sum-trm">Convertido con la TRM oficial del día</small></div>
+        </div>
+
+        <button class="btn-block" id="submit" type="submit" disabled>Donar</button>
+        <div class="error" id="error" role="alert"></div>
+        <p class="hint" style="text-align:center">Sin comisiones. Recibes un comprobante que cualquiera puede verificar.</p>
+      </form>
+    </section>
+
+    <section id="progress-view" class="card hidden" aria-live="polite">
+      <h1>Procesando tu donación</h1>
+      <p class="muted">Esto toma unos segundos. No cierres esta página.</p>
+      <ol class="steps" id="steps"></ol>
+      <div class="error" id="progress-error" role="alert"></div>
+    </section>
+
+    <details class="card" style="border-top:1px solid var(--line)">
+      <summary>¿Cómo funciona?</summary>
+      <p style="margin-top:12px">Pagas en pesos como en cualquier tienda en línea. Convertimos tu aporte a dólares digitales (USDC) con la tasa de cambio oficial del día (TRM, certificada por la Superintendencia Financiera) y lo depositamos en la tesorería de la fundación en la red Stellar.</p>
+      <p>Cada donación queda registrada con Truway, un sistema de rendición de cuentas: la fundación no puede borrarla ni cambiarla, y cualquiera puede revisar cuánto recibió. Tus datos personales nunca se publican.</p>
+    </details>
+  </main>
+
+  <script type="module">
+    import { api, cop, usd } from '/assets/common.js';
+
+    const slug = location.pathname.split('/').pop();
+    const $ = (id) => document.getElementById(id);
+    let selected = null;
+    let cfg, link, quoteTimer, quoteSeq = 0;
+
+    const STEPS = [
+      ['collect', 'Confirmando tu pago en pesos'],
+      ['convert', 'Convirtiendo a dólares con la TRM'],
+      ['record', 'Registrando la donación en la tesorería de la fundación'],
+    ];
+
+    async function init() {
+      try {
+        [cfg, link] = await Promise.all([api('/api/config'), api(`/api/links/${slug}`)]);
+      } catch (e) {
+        $('title').textContent = 'Este enlace de donación no existe';
+        $('donate-form').classList.add('hidden');
+        return;
+      }
+      document.title = `Donar a ${link.title}`;
+      $('foundation').textContent = link.foundation;
+      $('title').textContent = link.title;
+      $('description').textContent = link.description;
+      if (link.goalCop) {
+        const raisedCop = Math.round(Number(link.raisedUsdc) * cfg.trm.value);
+        const pct = Math.min(100, (raisedCop / link.goalCop) * 100);
+        $('goal').classList.remove('hidden');
+        $('goal-bar').style.width = `${pct}%`;
+        $('goal-text').textContent = `${cop(raisedCop)} de ${cop(link.goalCop)} · ${link.donations} ${link.donations === 1 ? 'donación' : 'donaciones'}`;
+      }
+      $('amount-hint').textContent = `Entre ${cop(cfg.minCop)} y ${cop(cfg.maxCop)}`;
+      $('chips').innerHTML = link.amounts
+        .map((a) => `<button type="button" class="chip" aria-pressed="false" data-amount="${a}">${cop(a)}</button>`)
+        .join('');
+      $('chips').addEventListener('click', (e) => {
+        const b = e.target.closest('.chip');
+        if (!b) return;
+        $('amount').value = '';
+        setAmount(Number(b.dataset.amount));
+      });
+      setAmount(link.amounts[1] ?? link.amounts[0]);
+    }
+
+    function setAmount(n) {
+      selected = Number.isFinite(n) && n > 0 ? n : null;
+      document.querySelectorAll('.chip').forEach((c) =>
+        c.setAttribute('aria-pressed', String(Number(c.dataset.amount) === selected && !$('amount').value)),
+      );
+      $('error').textContent = '';
+      clearTimeout(quoteTimer);
+      quoteTimer = setTimeout(updateQuote, 200);
+    }
+
+    $('amount').addEventListener('input', (e) => {
+      const digits = e.target.value.replace(/\D/g, '').slice(0, 9);
+      e.target.value = digits ? Number(digits).toLocaleString('es-CO') : '';
+      setAmount(digits ? Number(digits) : null);
+    });
+
+    async function updateQuote() {
+      const seq = ++quoteSeq;
+      $('submit').disabled = true;
+      if (!selected) {
+        $('sum-cop').textContent = '—';
+        $('sum-usd').textContent = '—';
+        $('submit').textContent = 'Donar';
+        return;
+      }
+      $('sum-cop').textContent = cop(selected);
+      $('submit').textContent = `Donar ${cop(selected)}`;
+      if (selected < cfg.minCop || selected > cfg.maxCop) {
+        $('sum-usd').textContent = '—';
+        $('error').textContent = `El monto debe estar entre ${cop(cfg.minCop)} y ${cop(cfg.maxCop)}.`;
+        return;
+      }
+      try {
+        const q = await api(`/api/quote?cop=${selected}`);
+        if (seq !== quoteSeq) return;
+        $('sum-usd').textContent = usd(q.usdc);
+        const d = q.trmDate ? new Date(q.trmDate + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'long' }) : 'hoy';
+        $('sum-trm').textContent = `TRM oficial del ${d}: ${cop(q.trm).replace(/\s/g, ' ')} por dólar`;
+        $('submit').disabled = false;
+      } catch (e) {
+        if (seq === quoteSeq) $('error').textContent = e.message;
+      }
+    }
+
+    $('donate-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!selected) return;
+      $('submit').disabled = true;
+      $('submit').textContent = 'Un momento…';
+      try {
+        const d = await api('/api/donations', {
+          method: 'POST',
+          body: JSON.stringify({
+            slug,
+            cop: selected,
+            method: document.querySelector('input[name=method]:checked').value,
+            displayName: $('name').value,
+          }),
+        });
+        showProgress(d.id);
+      } catch (err) {
+        $('error').textContent = err.message;
+        $('submit').disabled = false;
+        $('submit').textContent = `Donar ${cop(selected)}`;
+      }
+    });
+
+    function renderSteps(current, status) {
+      const idx = status === 'done' ? STEPS.length : STEPS.findIndex(([k]) => k === current);
+      $('steps').innerHTML = STEPS.map(([, label], i) => {
+        const cls = i < idx ? 'done' : i === idx ? 'active' : '';
+        return `<li class="${cls}"><span class="dot" aria-hidden="true">${i < idx ? '✓' : i + 1}</span><span>${label}${i < idx ? '<span class="sr-only"> (listo)</span>' : ''}</span></li>`;
+      }).join('');
+    }
+
+    function showProgress(id) {
+      $('form-view').classList.add('hidden');
+      $('progress-view').classList.remove('hidden');
+      renderSteps('collect', 'processing');
+      const tick = async () => {
+        try {
+          const d = await api(`/api/donations/${id}`);
+          renderSteps(d.step, d.status);
+          if (d.status === 'done') return setTimeout(() => (location.href = `/r/${id}`), 700);
+          if (d.status === 'failed') {
+            $('progress-error').textContent = 'No pudimos completar la donación. En esta demo no se hizo ningún cobro. Intenta de nuevo en un momento.';
+            return;
+          }
+        } catch {}
+        setTimeout(tick, 800);
+      };
+      tick();
+    }
+
+    init();
+  </script>
+</body>
+</html>
