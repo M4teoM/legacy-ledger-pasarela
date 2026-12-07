@@ -114,6 +114,8 @@ Comparado con una pasarela que cobra un porcentaje ([tarifas de Wompi publicadas
 
 Con una tarifa fija, cuanto más grande la donación, más barata en proporción. Por debajo de unos $100.000, una pasarela por porcentaje cobra menos, pero el dinero se queda en pesos y sin registro público. El panel de la fundación muestra esta tabla con la tasa del momento.
 
+**Cuando la fundación paga en pesos.** Pagarle a un proveedor por Bre-B devuelve los dólares a pesos, y eso también cuesta. El 6 de diciembre de 2026, VANK vendía el dólar a $3.538,31 y lo compraba a $3.432,95, una diferencia de 3,07 %. Su comisión de salida fue de $1.785 más 0,1 % ($1.819 por 10 USDC, $2.128 por 100 y $5.218 por 1.000). Ida y vuelta, pasar por dólares cuesta alrededor de 3 % más las comisiones fijas, parecido a una pasarela por porcentaje. Esta pasarela sale más barata cuando la fundación guarda los dólares o paga en USDC, y conviene pagar montos grandes, no donación por donación. Lo que no cambia es que cada peso queda registrado en público.
+
 Pendiente para producción: confirmar la tarifa con VANK, que pide registrar el dominio de la plataforma y certificar tres transacciones en su sandbox.
 
 ## Probarlo
