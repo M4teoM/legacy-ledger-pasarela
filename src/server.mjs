@@ -66,7 +66,11 @@ async function serveFile(res, file) {
 const linkUrl = (slug) => `${PUBLIC_URL}/d/${slug}`;
 
 // A public demo spends a shared testnet float: cap writes per visitor.
-const LIMITS = { donation: { max: 6, windowMs: 10 * 60 * 1000 }, link: { max: 10, windowMs: 60 * 60 * 1000 } };
+const LIMITS = {
+  donation: { max: 6, windowMs: 10 * 60 * 1000 },
+  link: { max: 10, windowMs: 60 * 60 * 1000 },
+  payout: { max: 6, windowMs: 10 * 60 * 1000 },
+};
 const hits = new Map();
 function rateLimit(req, kind) {
   const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress;
@@ -300,7 +304,7 @@ const routes = [
     };
   }],
 ];
-routes.push(...spendRoutes({ state, readJson }));
+routes.push(...spendRoutes({ state, readJson, rateLimit }));
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, PUBLIC_URL);

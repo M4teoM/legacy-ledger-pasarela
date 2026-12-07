@@ -99,17 +99,20 @@ function follow(id) {
 
 async function loadPayouts() {
   try {
-    const [{ payouts, steps: s }, gov] = await Promise.all([api('/api/payouts'), api('/api/treasury/members')]);
+    const [{ payments, steps: s, canPay }, gov] = await Promise.all([api('/api/payouts'), api('/api/treasury/members')]);
     steps = s;
+    if (!canPay) {
+      $('pay-form').querySelectorAll('input, select, button').forEach((el) => (el.disabled = true));
+      $('p-error').textContent = 'Esta copia pública no tiene las llaves de los admins de la fundación: aquí se ven los pagos, pero solo se pueden hacer en la demo local.';
+    }
     const admins = gov.members.map((m) => `<a href="${esc(m.url)}" target="_blank" rel="noopener" class="mono">${esc(short(m.address, 4))}</a> (${esc(m.role)})`).join(', ');
     $('governance').innerHTML = `Miembros de la tesorería, leídos del contrato: ${admins}. ${gov.gatewayIsMember ? '' : 'La pasarela no es miembro: puede depositar, pero no proponer ni aprobar pagos.'} Cada pago lo propone un admin y lo aprueba el otro.`;
-    const done = payouts.filter((p) => p.status === 'done');
-    $('payouts').innerHTML = done.length
-      ? done.map((p) => `<tr>
-          <td class="date">${esc(dateShort(p.completedAt))}</td>
-          <td>${esc(p.supplier)}<br><small>${esc(p.concept || p.linkTitle)} · Factura ${esc(p.invoice)} · PUC ${esc(p.account)}</small></td>
-          <td class="num"><strong>${esc(cop(p.cop))}</strong><br><small>${esc(usd(p.usdc))}</small></td>
-          <td>${p.parts.map((part) => (part.txs.payApproval ? `<a href="${esc(part.txs.payApproval.url)}" target="_blank" rel="noopener" class="mono">${esc(short(part.txs.payApproval.hash, 4))} ↗</a>` : '')).join('<br>')}</td>
+    $('payouts').innerHTML = payments.length
+      ? payments.map((p) => `<tr>
+          <td class="date">${esc(dateShort(p.closedAt))}</td>
+          <td>${esc(p.supplier || 'Pago a un proveedor')}<br><small>${esc(p.concept || p.projectTitle)}${p.invoice ? ` · Factura ${esc(p.invoice)}` : ''} · PUC ${esc(p.account)}</small></td>
+          <td class="num">${p.cop ? `<strong>${esc(cop(p.cop))}</strong><br><small>${esc(usd(p.amount))}</small>` : `<strong>${esc(usd(p.amount))}</strong>`}</td>
+          <td><a href="${esc(p.txUrl)}" target="_blank" rel="noopener" class="mono">${esc(short(p.txHash, 4))} ↗</a></td>
         </tr>`).join('')
       : '<tr><td colspan="4" class="empty">Todavía no hay pagos. Paga a un proveedor con las donaciones de una campaña.</td></tr>';
   } catch (e) {

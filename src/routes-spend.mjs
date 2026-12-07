@@ -8,7 +8,9 @@ import { accountUrl, fromStroops, txUrl } from './stellar.mjs';
 
 const notFound = (msg) => Object.assign(new Error(msg), { status: 404 });
 
-export function spendRoutes({ state, readJson }) {
+export function spendRoutes({ state, readJson, rateLimit }) {
+  // Spending needs both admins' keys; a public demo started from published data has none.
+  const canPay = () => state.foundation.admins.length >= 2 && state.foundation.admins.every((a) => a.secret);
   let cache = { at: 0, data: null };
   async function payments(force = false) {
     if (!force && cache.data && Date.now() - cache.at < 4000) return cache.data;
@@ -27,12 +29,45 @@ export function spendRoutes({ state, readJson }) {
       return { ...quote, availableUsdc: fromStroops(available), donations: sources.filter((s) => s.available > 0n).length };
     }],
 
-    ['GET', /^\/api\/payouts$/, async () => ({
-      steps: PAYOUT_STEPS,
-      payouts: payouts.all().slice().reverse().map((p) => publicPayout(p)),
-    })],
+    // Payments as the network records them, with what this server knows about
+    // each one (supplier, invoice) joined by the hash of its receipt.
+    ['GET', /^\/api\/payouts$/, async () => {
+      const byReceipt = new Map();
+      for (const p of payouts.all()) for (const part of p.parts) byReceipt.set(part.receiptHash, { p, part });
+      const titles = Object.fromEntries(links.all().map((l) => [l.projectHash, l.title]));
+      const events = await payments().catch(() => []);
+      return {
+        canPay: canPay(),
+        steps: PAYOUT_STEPS,
+        payments: events.slice().reverse().map((e) => {
+          const hit = byReceipt.get(e.receiptHash);
+          return {
+            amount: e.amount,
+            cop: hit ? Math.round((hit.p.cop * Number(hit.part.usdc)) / Number(hit.p.usdc)) : null,
+            supplier: hit?.p.supplier ?? null,
+            concept: hit?.p.concept ?? null,
+            invoice: hit?.p.invoice ?? null,
+            account: e.account,
+            projectTitle: titles[e.project] || 'Otro proyecto',
+            proposalId: e.proposalId,
+            closedAt: e.closedAt,
+            txHash: e.txHash,
+            txUrl: txUrl(e.txHash),
+          };
+        }),
+      };
+    }],
 
-    ['POST', /^\/api\/payouts$/, async (req) => publicPayout(await startPayout(await readJson(req), { state }))],
+    ['POST', /^\/api\/payouts$/, async (req) => {
+      if (!canPay()) {
+        throw Object.assign(
+          new Error('Este servidor no tiene las llaves de los admins de la fundación, así que no puede proponer ni aprobar pagos. Pruébalo en local con npm run setup.'),
+          { status: 403 },
+        );
+      }
+      rateLimit(req, 'payout');
+      return publicPayout(await startPayout(await readJson(req), { state }));
+    }],
 
     ['GET', /^\/api\/payouts\/(PG-[A-Z0-9-]+)$/, async (_req, m) => {
       const p = payouts.get(m[1]);
