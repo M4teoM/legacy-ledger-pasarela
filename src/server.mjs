@@ -226,7 +226,7 @@ const routes = [
 
   ['GET', /^\/api\/links\/([a-z0-9-]+)\/qr\.svg$/, async (_req, m) => {
     if (!links.get(m[1])) throw Object.assign(new Error('Enlace no encontrado'), { status: 404 });
-    const svg = await QRCode.toString(linkUrl(m[1]), { type: 'svg', margin: 1, color: { dark: '#1f2a24', light: '#ffffff' } });
+    const svg = await QRCode.toString(linkUrl(m[1]), { type: 'svg', margin: 1, color: { dark: '#00203f', light: '#ffffff' } });
     return { raw: svg, type: 'image/svg+xml' };
   }],
 
