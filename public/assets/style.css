@@ -41,7 +41,7 @@ h2 { font-size: 1.35rem; }
 h3 { font-size: 1.05rem; }
 p { margin: 0 0 1em; }
 small, .muted { color: var(--muted); }
-code, .mono { font-family: var(--mono); font-size: .85em; word-break: break-all; }
+code, .mono { font-family: var(--mono); font-size: .85em; overflow-wrap: anywhere; }
 
 .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
 .narrow { max-width: 560px; }
@@ -53,6 +53,17 @@ code, .mono { font-family: var(--mono); font-size: .85em; word-break: break-all;
 .topbar .wrap { display: flex; align-items: center; justify-content: space-between; min-height: 60px; gap: 12px; }
 .brand { font-weight: 700; font-size: 1.05rem; letter-spacing: -.01em; color: var(--navy); text-decoration: none; }
 .brand span { color: var(--brand); }
+.topbar-actions { display: flex; gap: 8px; align-items: center; }
+.topbar-actions .btn-sm { white-space: nowrap; }
+.topbar details { border-top: 0; padding-top: 0; margin-top: 0; }
+/* On a phone the foundation's name gets its own line and the buttons go below it. */
+@media (max-width: 520px) {
+  .topbar .wrap { flex-wrap: wrap; padding-top: 10px; padding-bottom: 10px; row-gap: 8px; }
+  .topbar-actions { width: 100%; justify-content: space-between; }
+  .topbar-actions #preflight > .card { left: 0; right: auto !important; }
+  .wide-only { display: none; }
+  .card { padding: 20px 18px; }
+}
 
 .notice {
   background: var(--warn-bg);
@@ -98,6 +109,7 @@ button, .btn {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  text-align: center;
 }
 button:hover, .btn:hover { background: var(--brand-dark); color: #fff; }
 button:disabled { opacity: .55; cursor: not-allowed; }

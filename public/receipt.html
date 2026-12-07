@@ -8,7 +8,7 @@
 </head>
 <body>
   <div class="notice" role="note">
-    <div class="wrap narrow">Demo en red de pruebas. El pago en pesos fue simulado; el registro en Stellar es real y público.</div>
+    <div class="wrap narrow">Demo en red de pruebas. El pago en pesos fue simulado; el registro de la donación es real y público.</div>
   </div>
   <header class="topbar">
     <div class="wrap narrow"><span class="brand" id="foundation">Fundación</span></div>
@@ -20,7 +20,7 @@
         <div class="check" aria-hidden="true">✓</div>
         <h1 id="headline">Cargando…</h1>
         <p class="muted" id="subtitle"></p>
-        <p class="hint hidden" id="recovered">Este comprobante se reconstruyó desde Stellar. El servidor de la demo se reinició y perdió los datos que no van a la red, como el monto en pesos y el medio de pago. La donación y su monto en USDC siguen registrados.</p>
+        <p class="hint hidden" id="recovered">Este comprobante se reconstruyó desde el registro público. El servidor de la demo se reinició y perdió los datos que no van a la red, como el monto en pesos y el medio de pago. La donación y su monto en dólares digitales siguen registrados.</p>
       </div>
 
       <dl class="kv">
@@ -164,8 +164,8 @@
         const ok = onchain.found && ev.source === mine && Number(ev.amount) === Number(d.usdc) && ev.project === d.projectHash;
         if (ok) {
           badge.className = 'verified';
-          badge.textContent = '✓ Verificado en Stellar';
-          $('verify-text').textContent = `El evento project_funded del ledger ${ev.ledger} registra ${usd(ev.amount)} para este comprobante.`;
+          badge.textContent = '✓ Verificado en el registro público';
+          $('verify-text').textContent = `El registro público confirma ${usd(ev.amount)} para este comprobante. Cualquiera puede revisarlo.`;
         } else {
           badge.className = 'verified failed';
           badge.textContent = 'No se encontró en la red';

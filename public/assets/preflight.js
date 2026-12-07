@@ -9,7 +9,7 @@ async function run() {
     const r = await api('/api/preflight');
     const bad = r.checks.filter((c) => c.level === 'fail').length;
     const label = r.ok
-      ? `✓ Listo para la demo${r.warnings ? ` · ${r.warnings} ${r.warnings === 1 ? 'aviso' : 'avisos'}` : ''}`
+      ? `✓ Demo lista${r.warnings ? ` · ${r.warnings} ${r.warnings === 1 ? 'aviso' : 'avisos'}` : ''}`
       : `⚠ ${bad} ${bad === 1 ? 'punto' : 'puntos'} por revisar`;
     host.innerHTML = `<summary class="btn btn-ghost btn-sm" style="${r.ok ? '' : 'color:var(--bad)'}">${label}</summary>
       <div class="card" style="position:absolute;right:0;z-index:5;width:min(420px,90vw);margin-top:8px;text-align:left">

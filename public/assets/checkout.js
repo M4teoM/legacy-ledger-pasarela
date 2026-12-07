@@ -7,11 +7,11 @@ const BANKS = ['Bancolombia', 'Banco de Bogotá', 'Davivienda', 'BBVA Colombia',
 const style = document.createElement('style');
 style.textContent = `
   dialog.checkout { border: 0; border-radius: var(--radius); padding: 0; width: min(420px, calc(100vw - 32px)); box-shadow: 0 20px 60px rgba(0,0,0,.25); color: var(--ink); }
-  dialog.checkout::backdrop { background: rgba(20, 30, 25, .55); }
+  dialog.checkout::backdrop { background: rgba(0, 32, 63, .55); }
   .checkout header { padding: 16px 20px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .checkout header strong { font-size: 1.05rem; }
   .checkout .body { padding: 20px; }
-  .checkout .amount { font-family: var(--serif); font-size: 1.8rem; font-weight: 600; margin: 4px 0 12px; }
+  .checkout .amount { font-size: 1.8rem; font-weight: 700; letter-spacing: -.02em; color: var(--navy); margin: 4px 0 12px; }
   .checkout .sim { font-size: .8rem; background: var(--warn-bg); color: var(--warn-ink); border-radius: 99px; padding: 3px 10px; white-space: nowrap; }
   .checkout .card-test { border: 1px solid var(--line); border-radius: 12px; padding: 14px; font-family: var(--mono); margin: 12px 0; }
   .checkout .row { display: flex; gap: 8px; margin-top: 16px; }
