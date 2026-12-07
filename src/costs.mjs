@@ -1,6 +1,7 @@
 // Real prices and costs: VANK's peso quote (SEP-38), the XLM price and the
 // network fee each donation actually paid.
 import { horizon } from './stellar.mjs';
+import { getTrm } from './trm.mjs';
 
 // VANK, a Colombian Stellar anchor: pesos in by PSE, USDC out (and back by Bre-B).
 // Production quote server, read-only: asking for a price moves no money.
@@ -66,22 +67,40 @@ export async function anchorQuote(cop) {
   }
 }
 
-/** XLM price in pesos (CoinGecko), used to express network fees in pesos. */
+async function coingeckoXlmCop() {
+  const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=stellar&vs_currencies=cop', {
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!res.ok) throw new Error(`CoinGecko HTTP ${res.status}`);
+  const body = await res.json();
+  return Number(body?.stellar?.cop);
+}
+
+// CoinGecko often rejects requests from cloud hosts; Kraken's XLM/USD times the TRM does not.
+async function krakenXlmCop() {
+  const res = await fetch('https://api.kraken.com/0/public/Ticker?pair=XLMUSD', { signal: AbortSignal.timeout(6000) });
+  if (!res.ok) throw new Error(`Kraken HTTP ${res.status}`);
+  const body = await res.json();
+  const ticker = Object.values(body?.result || {})[0];
+  const usd = Number(ticker?.c?.[0]);
+  const trm = await getTrm();
+  return usd * trm.value;
+}
+
+/** XLM price in pesos, used to express network fees in pesos. */
 export async function xlmPriceCop() {
   if (xlmCache && Date.now() - xlmCache.at < XLM_TTL) return xlmCache.value;
-  try {
-    const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=stellar&vs_currencies=cop', {
-      signal: AbortSignal.timeout(6000),
-    });
-    const body = await res.json();
-    const value = Number(body?.stellar?.cop);
-    if (!(value > 0)) throw new Error('sin precio');
-    xlmCache = { at: Date.now(), value };
-    return value;
-  } catch (err) {
-    console.warn(`Sin precio de XLM: ${err.message}`);
-    return xlmCache?.value ?? null;
+  for (const source of [coingeckoXlmCop, krakenXlmCop]) {
+    try {
+      const value = await source();
+      if (!(value > 0)) throw new Error('sin precio');
+      xlmCache = { at: Date.now(), value };
+      return value;
+    } catch (err) {
+      console.warn(`Sin precio de XLM (${source.name}): ${err.message}`);
+    }
   }
+  return xlmCache?.value ?? null;
 }
 
 /** Fee actually charged by the network for each transaction, in XLM. */
