@@ -43,3 +43,19 @@ test('campaign names become readable slugs', () => {
   assert.equal(slugify('Huerta escolar La Esperanza'), 'huerta-escolar-la-esperanza');
   assert.equal(slugify('  Niños & Niñas: ¡útiles 2027!  '), 'ninos-ninas-utiles-2027');
 });
+
+test('payment gateway costs include IVA', async () => {
+  const { gatewayCosts } = await import('../src/costs.mjs');
+  const [nequi, card, pse] = gatewayCosts(100_000);
+  assert.equal(nequi.cop, 1785);
+  assert.equal(card.cop, 2368);
+  assert.equal(pse.cop, 3201);
+});
+
+test('a fixed PSE fee gets cheaper than a percentage as donations grow', async () => {
+  const { costTable, ANCHOR } = await import('../src/costs.mjs');
+  const [small, large] = costTable([50_000, 500_000], { spreadPct: 0.29, networkFeeCop: 40 });
+  assert.equal(small.ours, ANCHOR.depositFeeCop + 145 + 40);
+  assert.ok(large.oursPct < small.oursPct);
+  assert.ok(large.ours < Math.min(...large.gateway.map((g) => g.cop)));
+});
