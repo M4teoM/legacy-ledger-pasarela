@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel de la fundación · Pasarela Legacy Ledger</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <div class="notice" role="note">
+    <div class="wrap">Demo en Stellar testnet. El cobro en pesos y el retiro a banco son simulados; las donaciones y su registro en Truway son reales en la red de pruebas.</div>
+  </div>
+  <header class="topbar">
+    <div class="wrap">
+      <span class="brand"><span>●</span> <span style="color:inherit" id="foundation">Fundación</span></span>
+      <a class="btn btn-ghost btn-sm" id="treasury-link" target="_blank" rel="noopener" href="#">Tesorería en Stellar ↗</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <div class="label">Saldo en la tesorería</div>
+      <div class="stat-row" style="margin-top:6px">
+        <div><div class="stat" id="bal-cop">—</div><small>en pesos a la TRM de hoy</small></div>
+        <div><div class="stat" id="bal-usd">—</div><small>en dólares digitales (USDC)</small></div>
+        <div><div class="stat" id="count">—</div><small>donaciones registradas</small></div>
+      </div>
+      <p class="hint" style="margin:14px 0 0" id="trm-note"></p>
+    </section>
+
+    <div class="grid grid-2" style="margin-top:16px">
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
+          <h2>Donaciones</h2>
+          <small>Leídas directamente de Stellar (eventos <code>project_funded</code>)</small>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Fecha</th><th>Proyecto</th><th class="num">Monto</th><th>Registro</th></tr></thead>
+            <tbody id="donations"><tr><td colspan="4" class="empty">Cargando…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <form class="card" id="link-form">
+          <h2>Crear enlace de pago</h2>
+          <p class="muted" style="font-size:.92rem">Compártelo por WhatsApp o imprime el QR. Quien done no necesita saber nada de cripto.</p>
+          <label for="l-title">Nombre de la campaña</label>
+          <input id="l-title" required maxlength="80" placeholder="Mercados para 30 familias">
+          <label for="l-desc">Descripción</label>
+          <textarea id="l-desc" maxlength="280" placeholder="Qué se va a lograr con las donaciones"></textarea>
+          <label for="l-goal">Meta en pesos <span class="muted" style="font-weight:400">(opcional)</span></label>
+          <input id="l-goal" inputmode="numeric" placeholder="2.000.000">
+          <div style="margin-top:16px"><button type="submit" class="btn-block">Crear enlace</button></div>
+          <div class="error" id="l-error" role="alert"></div>
+        </form>
+
+        <div class="card">
+          <h2>Tus enlaces</h2>
+          <div class="links" id="links"><p class="empty">Aún no hay enlaces.</p></div>
+        </div>
+
+        <div class="card">
+          <h3>Retirar a cuenta bancaria</h3>
+          <p class="muted" style="font-size:.92rem">En producción la fundación cambiaría USDC a pesos con un anchor regulado (SEP-24) y los recibiría en su cuenta. En esta demo no está conectado.</p>
+          <button type="button" class="btn-ghost btn-block" disabled>Retirar (no disponible en la demo)</button>
+        </div>
+      </section>
+    </div>
+    <p class="foot">Registro con <a href="https://truway.gitbook.io/docs" target="_blank" rel="noopener">Truway</a> (contrato budget-treasury, estándar proof-of-spend/1) · Hackathon Legacy Ledger</p>
+  </main>
+
+  <script type="module">
+    import { api, cop, usd, date, esc, short } from '/assets/common.js';
+    const $ = (id) => document.getElementById(id);
+
+    async function loadFoundation() {
+      try {
+        const f = await api('/api/foundation');
+        $('foundation').textContent = f.foundation;
+        document.title = `Panel · ${f.foundation}`;
+        $('treasury-link').href = f.treasuryUrl;
+        $('bal-cop').textContent = cop(f.balanceCop);
+        $('bal-usd').textContent = usd(f.balanceUsdc);
+        $('count').textContent = f.donations.length;
+        $('trm-note').textContent = `TRM ${cop(f.trm.value)} · ${f.trm.source}${f.trm.validFrom ? `, vigente desde ${f.trm.validFrom}` : ''}.`;
+        $('donations').innerHTML = f.donations.length
+          ? f.donations.map((d) => `<tr>
+              <td>${esc(date(d.closedAt))}</td>
+              <td>${esc(d.projectTitle)}</td>
+              <td class="num"><strong>${esc(usd(d.amount))}</strong><br><small>≈ ${esc(cop(Math.round(Number(d.amount) * f.trm.value)))}</small></td>
+              <td><a href="${esc(d.txUrl)}" target="_blank" rel="noopener" class="mono">${esc(short(d.txHash))}</a></td>
+            </tr>`).join('')
+          : '<tr><td colspan="4" class="empty">Todavía no hay donaciones. Abre uno de tus enlaces y haz la primera.</td></tr>';
+      } catch (e) {
+        $('donations').innerHTML = `<tr><td colspan="4" class="empty">No se pudo leer la red: ${esc(e.message)}</td></tr>`;
+      }
+    }
+
+    async function loadLinks() {
+      const list = await api('/api/links');
+      $('links').innerHTML = list.length
+        ? list.slice().reverse().map((l) => `<div class="link-item">
+            <div>
+              <strong>${esc(l.title)}</strong><br>
+              <small>${esc(usd(l.raisedUsdc))} recaudados · ${l.donations} ${l.donations === 1 ? 'donación' : 'donaciones'}</small>
+              <div class="link-url">${esc(l.url)}</div>
+              <div class="actions">
+                <a class="btn btn-sm" href="${esc(l.url)}" target="_blank" rel="noopener">Abrir</a>
+                <button type="button" class="btn-ghost btn-sm" data-copy="${esc(l.url)}">Copiar enlace</button>
+                <a class="btn btn-ghost btn-sm" href="/api/links/${esc(l.slug)}/qr.svg" download="qr-${esc(l.slug)}.svg">Descargar QR</a>
+              </div>
+            </div>
+            <img src="/api/links/${esc(l.slug)}/qr.svg" alt="Código QR para donar a ${esc(l.title)}">
+          </div>`).join('')
+        : '<p class="empty">Aún no hay enlaces.</p>';
+    }
+
+    $('links').addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-copy]');
+      if (!b) return;
+      await navigator.clipboard.writeText(b.dataset.copy).catch(() => {});
+      b.textContent = 'Copiado';
+      setTimeout(() => (b.textContent = 'Copiar enlace'), 1500);
+    });
+
+    $('l-goal').addEventListener('input', (e) => {
+      const digits = e.target.value.replace(/\D/g, '').slice(0, 11);
+      e.target.value = digits ? Number(digits).toLocaleString('es-CO') : '';
+    });
+
+    $('link-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('l-error').textContent = '';
+      try {
+        await api('/api/links', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: $('l-title').value,
+            description: $('l-desc').value,
+            goalCop: Number($('l-goal').value.replace(/\D/g, '')) || null,
+          }),
+        });
+        e.target.reset();
+        loadLinks();
+      } catch (err) {
+        $('l-error').textContent = err.message;
+      }
+    });
+
+    loadFoundation();
+    loadLinks();
+    setInterval(loadFoundation, 10000);
+  </script>
+</body>
+</html>
