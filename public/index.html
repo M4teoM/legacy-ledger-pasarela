@@ -13,7 +13,10 @@
   <header class="topbar">
     <div class="wrap">
       <span class="brand"><span>●</span> <span style="color:inherit" id="foundation">Fundación</span></span>
-      <a class="btn btn-ghost btn-sm" id="treasury-link" target="_blank" rel="noopener" href="#">Tesorería en Stellar ↗</a>
+      <span style="display:flex;gap:8px;align-items:center">
+        <details id="preflight" style="position:relative"></details>
+        <a class="btn btn-ghost btn-sm" id="treasury-link" target="_blank" rel="noopener" href="#">Tesorería en Stellar ↗</a>
+      </span>
     </div>
   </header>
 
@@ -121,6 +124,7 @@
   </main>
 
   <script type="module" src="/assets/payouts.js"></script>
+  <script type="module" src="/assets/preflight.js"></script>
   <script type="module">
     import { api, cop, usd, dateShort, esc, short } from '/assets/common.js';
     const $ = (id) => document.getElementById(id);
