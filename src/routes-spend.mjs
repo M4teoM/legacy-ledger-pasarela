@@ -10,6 +10,7 @@ import {
   settlePayoutFees,
   startPayout,
 } from './payouts.mjs';
+import { preflight } from './preflight.mjs';
 import { membersOf, paymentEvents } from './spend.mjs';
 import { accountUrl, fromStroops, txUrl } from './stellar.mjs';
 
@@ -23,6 +24,7 @@ export function spendRoutes({ state, readJson, rateLimit }) {
     for (const p of payouts.all()) if (p.status === 'done' && p.networkFeeXlm == null) await settlePayoutFees(p.id).catch(() => {});
   })();
 
+  let preflightCache = { at: 0, data: null };
   let cache = { at: 0, data: null };
   async function payments(force = false) {
     if (!force && cache.data && Date.now() - cache.at < 4000) return cache.data;
@@ -92,6 +94,13 @@ export function spendRoutes({ state, readJson, rateLimit }) {
       if (!p) throw notFound('Pago no encontrado');
       if (p.status === 'done' && p.networkFeeXlm == null) p = (await settlePayoutFees(p.id).catch(() => p)) || p;
       return publicPayout(p);
+    }],
+
+    // Pre-demo check of every service a live donation and payment depend on.
+    ['GET', /^\/api\/preflight$/, async () => {
+      if (preflightCache.data && Date.now() - preflightCache.at < 30_000) return preflightCache.data;
+      preflightCache = { at: Date.now(), data: await preflight(state, { canPay }) };
+      return preflightCache.data;
     }],
 
     // Who governs the treasury, read from the contract: the gateway is not a member.
