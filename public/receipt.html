@@ -20,6 +20,7 @@
         <div class="check" aria-hidden="true">✓</div>
         <h1 id="headline">Cargando…</h1>
         <p class="muted" id="subtitle"></p>
+        <p class="hint hidden" id="recovered">Este comprobante se reconstruyó desde Stellar. El servidor de la demo se reinició y perdió los datos que no van a la red, como el monto en pesos y el medio de pago. La donación y su monto en USDC siguen registrados.</p>
       </div>
 
       <dl class="kv">
@@ -87,9 +88,37 @@
         return;
       }
       $('headline').textContent = d.displayName ? `¡Gracias, ${d.displayName}!` : '¡Gracias por tu donación!';
-      $('subtitle').textContent = `Tu aporte a «${d.linkTitle}» ya está en la tesorería de ${d.foundation}.`;
-      $('r-cop').textContent = cop(d.cop);
+      $('subtitle').textContent = d.linkTitle
+        ? `Tu aporte a «${d.linkTitle}» ya está en la tesorería de ${d.foundation}.`
+        : `Tu aporte ya está en la tesorería de ${d.foundation}.`;
       $('r-usd').textContent = usd(d.usdc);
+      $('r-date').textContent = date(d.completedAt || d.createdAt);
+      $('r-code').textContent = d.id;
+      $('r-explorer').href = d.txs.record.url;
+      link($('t-treasury'), d.treasuryUrl, d.treasuryUrl.split('/').pop());
+      link($('t-record'), d.txs.record.url, d.txs.record.hash);
+      if (d.fromChain) {
+        // Only what Stellar records: the amount in USDC, the project and the date.
+        $('recovered').classList.remove('hidden');
+        for (const el of ['r-cop', 'r-trm', 'r-fee', 'r-method', 't-convert', 't-fee', 't-rate']) hideRow(el);
+      } else {
+        showOffChain(d);
+      }
+      $('t-project').textContent = d.projectHash;
+      $('t-source-ref').textContent = d.sourceRef;
+      $('t-source').textContent = d.sourceHash;
+      verify(d);
+    }
+
+    function hideRow(id) {
+      const dd = $(id).closest('dd');
+      dd.classList.add('hidden');
+      dd.previousElementSibling.classList.add('hidden');
+    }
+
+    // Details kept by the gateway, not on the chain.
+    function showOffChain(d) {
+      $('r-cop').textContent = cop(d.cop);
       $('r-rate-label').textContent = d.rateSource === 'TRM' ? 'Tasa usada (TRM oficial)' : `Tasa usada (${d.rateSource}, por PSE)`;
       $('r-trm').textContent = rate(d.rate);
       $('r-fee').textContent = d.feeCop != null ? `${cop(d.feeCop)} (lo pagó la pasarela)` : 'Calculando…';
@@ -102,16 +131,7 @@
         $('t-rate').textContent = `TRM oficial de ${rate(d.trm)}${d.trmDate ? ` (${d.trmDate})` : ''}.`;
       }
       $('r-method').textContent = `${d.method} (simulado)`;
-      $('r-date').textContent = date(d.completedAt || d.createdAt);
-      $('r-code').textContent = d.id;
-      $('r-explorer').href = d.txs.record.url;
-      link($('t-treasury'), d.treasuryUrl, d.treasuryUrl.split('/').pop());
-      link($('t-record'), d.txs.record.url, d.txs.record.hash);
       link($('t-convert'), d.txs.convert.url, d.txs.convert.hash);
-      $('t-project').textContent = d.projectHash;
-      $('t-source-ref').textContent = d.sourceRef;
-      $('t-source').textContent = d.sourceHash;
-      verify(d);
     }
 
     async function verify(d) {

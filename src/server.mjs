@@ -12,6 +12,7 @@ import {
   accountUrl,
   contractUrl,
   fromStroops,
+  hashId,
   projectFundedEvents,
   setViewSource,
   treasuryBalance,
@@ -98,6 +99,34 @@ async function networkFeeEstimateCop() {
   if (paid.length) return paid[Math.floor(paid.length / 2)];
   const xlmCop = await xlmPriceCop();
   return xlmCop ? Math.max(1, Math.round(0.1 * xlmCop)) : null;
+}
+
+const sourceHashOf = (id) => hashId(sourceRef(id)).toString('hex');
+
+// A free host can restart with an empty disk, losing the off-chain details
+// (pesos, payment method). The donation itself is on Stellar, so a receipt is
+// rebuilt from its project_funded event, found by the hash of its code.
+async function donationFromChain(id) {
+  const { events } = await chainSnapshot();
+  const sourceHash = sourceHashOf(id);
+  const ev = events.find((e) => e.source === sourceHash);
+  if (!ev) return null;
+  const link = links.all().find((l) => l.projectHash === ev.project);
+  return {
+    id,
+    fromChain: true,
+    status: 'done',
+    linkTitle: link?.title || null,
+    usdc: ev.amount,
+    projectHash: ev.project,
+    sourceHash,
+    sourceRef: sourceRef(id),
+    txs: { record: { hash: ev.txHash, url: txUrl(ev.txHash) } },
+    createdAt: ev.closedAt,
+    completedAt: ev.closedAt,
+    foundation: state.foundation.name,
+    treasuryUrl: contractUrl(state.treasuryId),
+  };
 }
 
 function raisedByProject(events) {
@@ -208,7 +237,11 @@ const routes = [
 
   ['GET', /^\/api\/donations\/(LL-[A-Z0-9-]+)$/, async (_req, m) => {
     let d = donations.get(m[1]);
-    if (!d) throw Object.assign(new Error('Comprobante no encontrado'), { status: 404 });
+    if (!d) {
+      const rebuilt = await donationFromChain(m[1]);
+      if (!rebuilt) throw Object.assign(new Error('Comprobante no encontrado'), { status: 404 });
+      return rebuilt;
+    }
     if (d.status === 'done' && d.feeXlm == null) d = (await settleFees(d.id).catch(() => d)) || d;
     return {
       ...publicDonation(d),
@@ -220,12 +253,11 @@ const routes = [
   }],
 
   // Independent check: read the event back from Stellar, not from our database.
+  // The receipt code alone is enough, since the event's source is its SHA-256.
   ['GET', /^\/api\/donations\/(LL-[A-Z0-9-]+)\/onchain$/, async (_req, m) => {
-    const d = donations.get(m[1]);
-    if (!d) throw Object.assign(new Error('Comprobante no encontrado'), { status: 404 });
     const { events } = await chainSnapshot(true);
-    const ev = events.find((e) => e.source === d.sourceHash);
-    return { found: Boolean(ev), event: ev || null, sourceRef: sourceRef(d.id), treasuryId: state.treasuryId };
+    const ev = events.find((e) => e.source === sourceHashOf(m[1]));
+    return { found: Boolean(ev), event: ev || null, sourceRef: sourceRef(m[1]), treasuryId: state.treasuryId };
   }],
 
   ['GET', /^\/api\/foundation$/, async () => {
