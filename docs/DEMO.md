@@ -30,9 +30,17 @@
 - "La tesorería es de la fundación, con sus dos admins. La pasarela solo puede depositar: no puede mover los fondos."
 - Baja a "Cuánto cuesta recibir una donación": "Lo caro no es la red, que cuesta unos $40 por donación. Lo caro es pasar de pesos a la red. Con VANK el PSE tiene una tarifa fija; con una pasarela de pagos es un porcentaje. A partir de unos $100.000, la nuestra sale más barata, y con $500.000 cuesta la quinta parte. Y el mismo proveedor le paga a la fundación en pesos por Bre-B."
 
-## 6. Cierre (10 s)
+## 6. La fundación paga a un proveedor en pesos (50 s)
 
-"Real: tesorería Truway propia, cotización en vivo de VANK, compra de USDC en el DEX, `fund()`, costo de red medido y verificación. Simulado: el cobro por PSE y el retiro por Bre-B, que en producción haría VANK."
+- En "Pagar a un proveedor en pesos": campaña "Mercados para 30 familias", proveedor "Agromercado La Vega", NIT, llave Bre-B, factura "FE-2201" y $50.000.
+- Señala el resumen: "Para que el proveedor reciba $50.000 por Bre-B salen US$15,12 de la tesorería. Es la cotización en vivo de VANK al revés: dólares a pesos, con su comisión incluida."
+- Pulsa **Proponer y aprobar el pago**. Mientras avanzan los pasos: "Esto es el contrato de Truway: un admin propone el presupuesto y el pago con el hash de la factura, y el otro lo aprueba. Nadie puede gastar solo, y una factura no se puede usar dos veces."
+- Señala "Pagos de la fundación": "Leído de la red, evento `payment_executed`. Y la pasarela no es miembro de la tesorería: lo dice el propio contrato."
+- Vuelve al comprobante del donante: "Así se usó tu donación: a qué proveedor, cuánto en pesos y con qué factura. El donante ve el ciclo completo, de su PSE a la factura del mercado."
+
+## 7. Cierre (10 s)
+
+"Real: tesorería Truway propia, cotización en vivo de VANK en los dos sentidos, compra de USDC en el DEX, `fund()`, presupuesto y pago con dos admins, costo de red medido y verificación. Simulado: el cobro por PSE y el pago por Bre-B, que en producción haría VANK."
 
 ## Si algo falla en vivo
 
@@ -40,3 +48,5 @@
 - Si se acaba el XLM de la pasarela: `npm run topup` en local. En Render basta con reiniciar el servicio: arranca con una cuenta nueva de Friendbot.
 - Si la demo pública no responde, usa la local con `npm start`. Las dos registran en la misma tesorería.
 - Como respaldo, la donación `LL-2VU2-QJPR-LUXX` del README tiene sus enlaces a Stellar Expert.
+- Si un pago dice que la campaña no tiene fondos, haz antes una donación a esa campaña: un pago solo sale de las donaciones que ella recibió.
+- El pago a proveedores solo funciona en la instancia local con las llaves de los admins (`npm run setup`), no en la copia pública.
