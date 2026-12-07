@@ -103,8 +103,11 @@ function follow(id) {
 
 async function loadPayouts() {
   try {
-    const [{ payments, steps: s, canPay }, gov] = await Promise.all([api('/api/payouts'), api('/api/treasury/members')]);
+    const [{ payments, steps: s, canPay, needsPin }, gov] = await Promise.all([api('/api/payouts'), api('/api/treasury/members')]);
     steps = s;
+    if (needsPin && canPay && !$('p-pin')) {
+      $('p-submit').insertAdjacentHTML('beforebegin', '<label for="p-pin">PIN de la fundación</label><input id="p-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" style="margin-bottom:12px">');
+    }
     if (!canPay) {
       $('pay-form').querySelectorAll('input, select, button').forEach((el) => (el.disabled = true));
       $('p-error').textContent = 'Esta copia pública no tiene las llaves de los admins de la fundación: aquí se ven los pagos, pero solo se pueden hacer en la demo local.';
@@ -149,6 +152,7 @@ $('pay-form').addEventListener('submit', async (e) => {
         concept: $('p-concept').value,
         account: $('p-account').value,
         cop: digits($('p-cop').value),
+        pin: $('p-pin')?.value,
       }),
     });
     follow(p.id);
