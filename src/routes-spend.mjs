@@ -12,7 +12,7 @@ import {
   settlePayoutFees,
   startPayout,
 } from './payouts.mjs';
-import { preflight } from './preflight.mjs';
+import { ensureFloat, preflight } from './preflight.mjs';
 import { membersOf, paymentEvents } from './spend.mjs';
 import { accountUrl, fromStroops, txUrl } from './stellar.mjs';
 
@@ -30,6 +30,12 @@ export function spendRoutes({ state, readJson, rateLimit }) {
     const b = Buffer.from(pin);
     return a.length === b.length && timingSafeEqual(a, b);
   };
+  // A fresh server (the public demo) buys its USDC float, unless a donation is
+  // being processed with the same account right now.
+  if (!donations.all().some((d) => d.status === 'processing')) {
+    ensureFloat(state).catch((e) => console.warn(`Sin inventario de USDC: ${e.message}`));
+  }
+
   // Payouts made before their cost was measured get it read from the network.
   (async () => {
     for (const p of payouts.all()) if (p.status === 'done' && p.networkFeeXlm == null) await settlePayoutFees(p.id).catch(() => {});
